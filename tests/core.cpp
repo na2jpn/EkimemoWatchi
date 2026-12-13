@@ -1,0 +1,85 @@
+#include "Navigation.h"
+#include <cassert>
+#include <cstring>
+#include <iostream>
+#include <vector>
+#include <fstream>
+#include <string>
+#include "Stations.h"
+struct Reader {
+  std::vector<uint8_t> bytes;size_t at=0;
+  size_t size(){return bytes.size();}
+  bool seek(size_t n){at=n;return n<=bytes.size();}
+  size_t read(uint8_t *to,size_t n){size_t got=std::min(n,bytes.size()-at);memcpy(to,bytes.data()+at,got);at+=got;return got;}
+};
+void push16(std::vector<uint8_t>&b,uint16_t v){b.push_back(v&255);b.push_back(v>>8);}
+void push32(std::vector<uint8_t>&b,uint32_t v){for(int i=0;i<4;i++) b.push_back((v>>(i*8))&255);}
+Reader wav() {
+  Reader r;auto &b=r.bytes;push32(b,0x46464952);push32(b,40);push32(b,0x45564157);
+  push32(b,0x20746d66);push32(b,16);push16(b,1);push16(b,1);push32(b,22050);
+  push32(b,44100);push16(b,2);push16(b,16);push32(b,0x61746164);push32(b,4);push32(b,0);return r;
+}
+int main() {
+  using namespace eki;
+  assert(distance(35,139,35,139)==0);
+  assert(std::abs(distance(0,0,0,1)-111194.9266)<.1);
+  assert(std::isfinite(distance(0,0,0,180)));
+  std::vector<XYZ> p;for(auto &s:STATIONS)p.push_back(xyz(s.lat,s.lon));
+  size_t soka=nearest(p.data(),p.size(),35.828476,139.803397);
+  assert(STATIONS[soka].code==2100216);
+  size_t tokyo=nearest(p.data(),p.size(),35.681236,139.767125);
+  assert(std::string(STATIONS[tokyo].name)=="東京");
+  Navigation n;
+  assert(n.update(0,true,soka,100,100)==Event::None);
+  assert(n.update(1999,true,soka,100,100)==Event::None);
+  assert(n.update(2000,true,soka,100,100)==Event::Enter);
+  assert(n.update(361999,true,soka,100,100)==Event::None);
+  assert(n.update(362000,true,soka,100,100)==Event::Repeat);
+  assert(n.update(722000,false,soka,100,100)==Event::None);
+  // Lost GPS interrupts the new-station settlement timer.
+  assert(n.update(723000,true,tokyo,100,200)==Event::None);
+  n.update(724000,false,NONE,0,0);
+  assert(n.update(725000,true,tokyo,100,200)==Event::None);
+  assert(n.update(727000,true,tokyo,100,200)==Event::Enter);
+  // Ten-metre hysteresis: a nearly equal competitor does not flip the area.
+  assert(n.update(728000,true,soka,100,109)==Event::None&&n.current==tokyo);
+  n.update(729000,true,soka,100,120);
+  n.update(730000,true,tokyo,100,100);
+  assert(n.update(731000,true,soka,100,120)==Event::None);
+  assert(n.update(733000,true,soka,100,120)==Event::Enter);
+  // millis() wraparound, including repeat timer.
+  Navigation w;uint32_t start=UINT32_MAX-999;
+  w.update(start,true,0,1,1);
+  assert(w.update(start+uint32_t(2000),true,0,1,1)==Event::Enter);
+  assert(w.update(start+uint32_t(362000),true,0,1,1)==Event::Repeat);
+  WavInfo info;Reader valid=wav();assert(parseWav(valid,info)&&info.rate==22050&&info.bytes==4);
+  Reader truncated=wav();truncated.bytes.pop_back();assert(!parseWav(truncated,info));
+  Reader bad=wav();bad.bytes[20]=3;assert(!parseWav(bad,info)); // float PCM is unsupported
+  bad=wav();bad.bytes[34]=24;assert(!parseWav(bad,info));
+  bad=wav();bad.bytes[40]=255;assert(!parseWav(bad,info));
+  bad=wav();bad.bytes[22]=9;assert(!parseWav(bad,info));
+  // Ancillary chunks and odd-length padding are accepted.
+  bad=wav();std::vector<uint8_t> extra;push32(extra,0x4b4e554a);push32(extra,1);extra.push_back(7);extra.push_back(0);
+  bad.bytes.insert(bad.bytes.begin()+12,extra.begin(),extra.end());bad.bytes[4]+=extra.size();
+  assert(parseWav(bad,info)&&info.offset==54);
+  char quoted[]="42,\"A,\"\"B\"\"\",kana,35.5,139.2";char *f[5];
+  assert(csvFields(quoted,f)&&std::string(f[1])=="A,\"B\""&&std::string(f[4])=="139.2");
+  char shortRow[]="42,a,b,35";assert(!csvFields(shortRow,f));
+  char extraRow[]="42,a,b,35,139,unexpected";assert(!csvFields(extraRow,f));
+  char unclosed[]="42,\"abc,b,35,139";assert(!csvFields(unclosed,f));
+  char empty[]="42,a,,35,139";assert(csvFields(empty,f)&&!*f[2]);
+  std::ifstream csv("sdcard/ekimemo/stations.csv");std::string row;
+  assert(csv.good());std::getline(csv,row);size_t csvCount=0;
+  while(std::getline(csv,row)) {
+    if(!row.empty()&&row.back()=='\r')row.pop_back();
+    std::vector<char> b(row.begin(),row.end());b.push_back(0);
+    assert(csvFields(b.data(),f));assert(std::stoul(f[0])==STATIONS[csvCount].code);
+    assert(std::string(f[1])==STATIONS[csvCount].name);++csvCount;
+  }
+  assert(csvCount==STATION_COUNT);
+  for(size_t i=0;i<STATION_COUNT;++i) {
+    assert(STATIONS[i].lat>=20&&STATIONS[i].lat<=50&&STATIONS[i].lon>=120&&STATIONS[i].lon<=155);
+    assert(STATIONS[i].name[0]);if(i)assert(STATIONS[i].code>STATIONS[i-1].code);
+  }
+  std::cout<<"PASS navigation, GPS loss, hysteresis, repeat, millis wrap, nearest station, WAV validation, CSV parsing, "<<STATION_COUNT<<" station records\n";
+}

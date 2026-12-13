@@ -1,0 +1,9 @@
+{
+  "upstream": "https://github.com/Seo-4d696b75/station_database",
+  "commit": "7d693dcd00c558c31ed0cb1d244de027b61740b3",
+  "version": 20261130,
+  "count": 9372,
+  "license": "CC-BY-SA-4.0",
+  "source_sha256": "ebf14d235e3629a3aeb50d4137678fa8c38f3e7beab130e7bb9349337f2a3d4d",
+  "csv_sha256": "f4c88b6827838bdd9bb795d317f39082bcc98a0bf97db3570381ffece2944379"
+}

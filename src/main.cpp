@@ -1,0 +1,354 @@
+#include <Arduino.h>
+#include <Preferences.h>
+#include <TinyGPSPlus.h>
+#include <WiFi.h>
+#include "BoardPins.h"
+#include "Display.h"
+#include "StationStore.h"
+#include "AudioPlayer.h"
+#include "StationRegions.h"
+
+static const char *VERSION="0.1.2";
+Display lcd;
+StationStore stations;
+AudioPlayer audio;
+TinyGPSPlus gps;
+HardwareSerial gnss(1);
+Preferences prefs;
+eki::Navigation navigation;
+struct Settings {
+  uint8_t volume=30,brightness=140,rotation=1;
+  uint32_t screenMs=120000;
+} settings;
+bool sdReady=false,stationReady=false,screenOn=true,menu=false,initialising=true;
+bool bell=false,voice=false,fix=false,prefsDirty=false,gpsResetting=false;
+uint8_t menuAt=0;
+uint32_t lastWake=0,lastUi=0,lastScan=0,settingAt=0,lastPoll=0,lastChecksumAt=0,resetAt=0;
+uint32_t baud=9600,checksumSeen=0;
+size_t nearestNow=eki::NONE;
+double latitude=0,longitude=0,currentDistance=0;
+String notice="起動中",serialLine;
+const uint32_t BAUDS[]={9600,115200,38400,57600,19200};
+uint8_t baudAt=0;
+bool baudLocked=false;
+
+void wake() {lastWake=millis();screenOn=true;lcd.setBrightness(settings.brightness);}
+void changedSettings() {prefsDirty=true;settingAt=millis();audio.setVolume(settings.volume);wake();}
+void saveSettings() {
+  prefs.putUChar("volume",settings.volume);prefs.putUChar("light",settings.brightness);
+  prefs.putUChar("rotation",settings.rotation);prefsDirty=false;
+}
+static uint32_t bandRGB[]={0x65ad34,0x008044,0xf18300,0x0068a9,0x00a4d9,0xdb3327};
+uint8_t regionOf(uint32_t code) {
+  size_t lo=0,hi=STATION_COUNT;
+  while(lo<hi){size_t m=lo+(hi-lo)/2;if(STATIONS[m].code<code)lo=m+1;else hi=m;}
+  return lo<STATION_COUNT&&STATIONS[lo].code==code?REGION_BY_INDEX[lo]:1;
+}
+void loadConfig() {
+  if(!sdReady) return;
+  File f=SD_MMC.open("/ekimemo/config.ini",FILE_READ);if(!f) return;
+  while(f.available()) {
+    String row=f.readStringUntil('\n');row.trim();if(!row.length()||row[0]=='#') continue;
+    int eq=row.indexOf('=');if(eq<0) continue;
+    String key=row.substring(0,eq),val=row.substring(eq+1);key.trim();val.trim();
+    const char *keys[]={"color_hokkaido","color_east","color_central","color_west","color_shikoku","color_kyushu"};
+    for(unsigned i=0;i<6;i++) if(key==keys[i] && val.length()==6 && strspn(val.c_str(),"0123456789abcdefABCDEF")==6)
+      bandRGB[i]=strtoul(val.c_str(),nullptr,16);
+    char *end=nullptr;double v=strtod(val.c_str(),&end);if(!val.length()||*end||!std::isfinite(v)) continue;
+    if(key=="switch_margin_m"&&v>=0&&v<=100) navigation.marginM=v;
+    if(key=="settle_ms"&&v>=0&&v<=10000) navigation.settleMs=v;
+    if(key=="repeat_seconds"&&v>=30&&v<=3600) navigation.repeatMs=uint32_t(v*1000);
+    if(key=="screen_seconds"&&v>=10&&v<=600) settings.screenMs=uint32_t(v*1000);
+  }
+}
+void beginBaud(uint8_t at) {
+  gnss.end();baudAt=at;baud=BAUDS[at];gnss.setRxBufferSize(4096);
+  gnss.begin(baud,SERIAL_8N1,pins::GPS_RX,pins::GPS_TX);
+  lastScan=millis();checksumSeen=gps.passedChecksum();
+}
+void serviceGps() {
+  uint32_t now=millis();
+  for(int n=0;n<2048&&gnss.available();++n) gps.encode(gnss.read());
+  if(gps.passedChecksum()!=checksumSeen) {
+    checksumSeen=gps.passedChecksum();lastChecksumAt=now;baudLocked=true;
+  }
+  if((!baudLocked&&eki::elapsed(now,lastScan)>3000)||(baudLocked&&eki::elapsed(now,lastChecksumAt)>60000)) {
+    baudLocked=false;beginBaud((baudAt+1)%(sizeof(BAUDS)/sizeof(BAUDS[0])));
+  }
+  if(gpsResetting&&eki::elapsed(now,resetAt)>=150) {
+    digitalWrite(pins::GPS_RESET,HIGH);gpsResetting=false;baudLocked=false;beginBaud(0);
+  }
+}
+void resetGps() {
+  // Open-drain RESET: HIGH releases the line; never drive 3.3V into RESET.
+  digitalWrite(pins::GPS_RESET,LOW);resetAt=millis();gpsResetting=true;
+  navigation.update(millis(),false,eki::NONE,0,0);notice="GPS再起動中";wake();
+}
+bool freshFix() {
+  return !gpsResetting && baudLocked && eki::elapsed(millis(),lastChecksumAt)<4000 &&
+    gps.location.isValid()&&gps.location.age()<3000&&
+    gps.satellites.isValid()&&gps.satellites.age()<4000&&gps.satellites.value()>=3&&
+    gps.hdop.isValid()&&gps.hdop.age()<4000&&gps.hdop.hdop()<=5.0;
+}
+void playNotice(bool doBell,bool doVoice,uint32_t sampleCode=0) {
+  uint32_t code=navigation.current==eki::NONE?0:stations.get(navigation.current).code;
+  if(sampleCode) code=sampleCode;
+  bool found=audio.request(doBell,doVoice,code,sdReady);
+  if(!audio.ok()&&(doBell||doVoice)) notice="音声出力の初期化失敗";
+  else if(doVoice&&!found) notice="駅名音声なし・表示を継続";
+  else if(doVoice) notice=sampleCode?"見本：草加の駅名音声":"駅名音声を再生";
+  else if(doBell) notice="チャイム";
+  else notice="表示のみ";
+}
+void updateNavigation() {
+  uint32_t now=millis();fix=freshFix();
+  if(!fix||!stationReady) {navigation.update(now,false,eki::NONE,0,0);return;}
+  latitude=gps.location.lat();longitude=gps.location.lng();
+  nearestNow=stations.nearest(latitude,longitude);
+  if(nearestNow==eki::NONE) return;
+  const auto &s=stations.get(nearestNow);
+  double nearM=eki::distance(latitude,longitude,s.lat,s.lon);
+  if(navigation.current!=eki::NONE) {
+    const auto &old=stations.get(navigation.current);
+    currentDistance=eki::distance(latitude,longitude,old.lat,old.lon);
+  } else currentDistance=nearM;
+  auto event=navigation.update(now,true,nearestNow,nearM,currentDistance);
+  if(event!=eki::Event::None) {
+    menu=false;
+    const auto &active=stations.get(navigation.current);
+    currentDistance=eki::distance(latitude,longitude,active.lat,active.lon);
+    wake();playNotice(bell,voice);
+    Serial.printf("STATION %lu %s event=%s lat=%.6f lon=%.6f\n",
+      (unsigned long)stations.get(navigation.current).code,stations.get(navigation.current).name,
+      event==eki::Event::Enter?"enter":"repeat",latitude,longitude);
+  }
+}
+String clip(const String &s,int width) {
+  if(lcd.textWidth(s)<=width) return s;
+  String out;
+  for(size_t i=0;i<s.length();) {
+    uint8_t c=s[i];size_t n=c<0x80?1:(c<0xe0?2:(c<0xf0?3:4));
+    if(i+n>s.length())break;String next=out+s.substring(i,i+n);
+    if(lcd.textWidth(next+"…")>width) break;
+    out=next;i+=n;
+  }
+  return out+"…";
+}
+void stationName(const char *text,int y) {
+  lcd.setFont(&fonts::efontJA_24);String s=text;
+  if(lcd.textWidth(s)<=lcd.width()-16) {lcd.drawString(s,8,y);return;}
+  String first;size_t at=0;
+  while(at<s.length()) {
+    uint8_t c=s[at];size_t n=c<0x80?1:(c<0xe0?2:(c<0xf0?3:4));
+    String next=first+s.substring(at,at+n);
+    if(lcd.textWidth(next)>lcd.width()-16) break;
+    first=next;at+=n;
+  }
+  lcd.drawString(first,8,y);lcd.drawString(clip(s.substring(at),lcd.width()-16),8,y+26);
+}
+// Width is measured on the same device and font that draw each UTF-8 glyph.
+template<typename F> void eachGlyph(const String &s,F fn) {
+    for(size_t a=0;a<s.length();) {
+      size_t b=a+1;
+      while(b<s.length() && (uint8_t(s[b])&0xc0)==0x80) ++b;
+      String glyph=s.substring(a,b);fn(glyph,lcd.textWidth(glyph));a=b;
+    }
+}
+void signLine(const String &s,int centerY,float scale,int gap,const lgfx::IFont *font) {
+  if(!s.length()) return;
+  lcd.setFont(font);lcd.setTextSize(scale);
+  int limit=lcd.width()-22, count=0, base=0;
+  eachGlyph(s,[&](const String&,int width){base+=width;++count;});
+  if(count>1) gap=std::max(0,std::min(gap,(limit-base)/(count-1)));
+  // Horizontal shrink leaves even unusually long custom labels intact.
+  float sx=scale;
+  while(base>limit && sx>0.04f) {
+    sx*=0.92f; lcd.setTextSize(sx,scale);base=0;
+    eachGlyph(s,[&](const String&,int width){base+=width;});
+  }
+  int x=(lcd.width()-base-gap*(count-1))/2;
+  int y=centerY-lcd.fontHeight()/2;
+  eachGlyph(s,[&](const String&g,int width){lcd.drawString(g,x,y);x+=width+gap;});
+  lcd.setTextSize(1);
+}
+void stationSign(const char *name,const char *kana,bool sample,uint8_t region) {
+  int w=lcd.width(),h=lcd.height(); uint16_t paper=TFT_WHITE;
+  lcd.fillScreen(TFT_BLACK);lcd.fillRect(3,3,w-6,h-6,paper);
+  lcd.setTextColor(TFT_BLACK,paper);lcd.setFont(&fonts::efontJA_24);lcd.setTextSize(1);
+  String n=name;int width=std::max(1,int(lcd.textWidth(n)));int limit=w-22;
+  if(width<=limit) {
+    float scale=std::min(2.5f,float(limit)/width);
+    signLine(n,52,scale,18,&fonts::efontJA_24);
+  } else {
+    size_t cut=0;int best=INT_MAX, pos=0;
+    for(size_t a=0;a<n.length();) {
+      size_t b=a+1;while(b<n.length()&&(uint8_t(n[b])&0xc0)==0x80)++b;
+      pos+=lcd.textWidth(n.substring(a,b));
+      if(b<n.length()&&abs(2*pos-width)<best){best=abs(2*pos-width);cut=b;}a=b;
+    }
+    String first=n.substring(0,cut),second=n.substring(cut);
+    int wider=std::max(int(lcd.textWidth(first)),int(lcd.textWidth(second)));
+    float scale=std::min(1.5f,float(limit)/std::max(1,wider));
+    signLine(first,32,scale,4,&fonts::efontJA_24);signLine(second,72,scale,4,&fonts::efontJA_24);
+  }
+  signLine(String(kana),107,1,2,&fonts::efontJA_16);
+  uint32_t rgb=bandRGB[region];uint16_t band=lcd.color565(rgb>>16,(rgb>>8)&255,rgb&255);
+  lcd.fillRect(3,127,w-6,h-130,band);
+  lcd.fillCircle(w/2,(127+h-3)/2,10,TFT_WHITE);
+  if(sample){lcd.setTextColor(TFT_WHITE,band);lcd.drawString("見本",10,139);}
+}
+
+bool preview=false;
+uint32_t previewAt=0;
+void renderStatus() {
+  if(preview && (menu || eki::elapsed(millis(),previewAt)>=8000)) preview=false;
+  static int64_t painted=-1;
+  bool real=!menu && !initialising && stationReady && fix && navigation.current!=eki::NONE;
+  if(preview || real) {
+    int64_t key=preview ? int64_t(-2) : int64_t(navigation.current);
+    if(painted!=key) {
+      if(preview) stationSign("草加","そうか",true,1);
+      else {const auto &s=stations.get(navigation.current);stationSign(s.name,s.kana,false,regionOf(s.code));}
+      painted=key;
+    }
+    return;
+  }
+  painted=-1;
+
+  char buf[160];int w=lcd.width(),h=lcd.height();
+  lcd.fillScreen(0x0841);lcd.setTextColor(TFT_WHITE,0x0841);lcd.setFont(&fonts::efontJA_16);
+  lcd.drawString(String("えきめもぉっち  ")+VERSION,8,4);
+  lcd.drawFastHLine(8,25,w-16,0x39e7);
+  if(menu) {
+    static const char *items[]={"状態を見る","駅名標の見本","チャイムを確認","駅名音声を確認","明るさを変更","画面を回転","GPSを再起動","戻る"};
+    lcd.drawString("＋／−で選択・同時押しで実行",8,31);
+    lcd.setFont(&fonts::efontJA_24);lcd.setTextColor(TFT_CYAN,0x0841);
+    lcd.drawString(items[menuAt],8,58);
+    lcd.setFont(&fonts::efontJA_16);lcd.setTextColor(TFT_WHITE,0x0841);
+    snprintf(buf,sizeof(buf),"GPS %s / %lu衛星 / %lu baud",fix?"OK":"待機",(unsigned long)gps.satellites.value(),(unsigned long)baud);
+    lcd.drawString(buf,8,92);
+    snprintf(buf,sizeof(buf),"SD %s / 駅 %u / 音量 %u%%",sdReady?"OK":"なし",unsigned(stations.size()),settings.volume);
+    lcd.drawString(buf,8,112);lcd.drawString(clip(notice,w-16),8,134);return;
+  }
+  lcd.setTextColor(fix?TFT_GREEN:TFT_YELLOW,0x0841);
+  snprintf(buf,sizeof(buf),"GPS %s  %lu衛星",fix?"測位中":"待機中",(unsigned long)gps.satellites.value());
+  lcd.drawString(buf,8,31);
+  if(gps.time.isValid()&&gps.time.age()<5000) {
+    snprintf(buf,sizeof(buf),"%02u:%02u:%02u",(gps.time.hour()+9)%24,gps.time.minute(),gps.time.second());
+    lcd.drawRightString(buf,w-8,31);
+  }
+  lcd.setTextColor(TFT_WHITE,0x0841);
+  if(initialising) stationName("起動しています",56);
+  else if(!stationReady) stationName("駅データ読み込み失敗",56);
+  else if(navigation.current!=eki::NONE) {
+    stationName(stations.get(navigation.current).name,56);
+    lcd.setFont(&fonts::efontJA_16);
+    if(fix) snprintf(buf,sizeof(buf),"付近の駅 / %.0f m",currentDistance);
+    else snprintf(buf,sizeof(buf),"前回の駅・現在地を確認中");
+    lcd.drawString(buf,8,109);
+  } else stationName("GPS測位を待っています",56);
+  lcd.setFont(&fonts::efontJA_16);
+  if(!sdReady) lcd.drawRightString("SDなし",w-8,109);
+  lcd.drawString(clip(notice,w-16),8,h-40);
+  snprintf(buf,sizeof(buf),"ベル%s  音声%s  音量%u%%",bell?"ON":"OFF",voice?"ON":"OFF",settings.volume);
+  lcd.drawString(buf,8,h-20);
+}
+void selectMenu() {
+  switch(menuAt) {
+    case 0:notice=String(stations.usingSd?"SD駅データ":"内蔵駅データ")+" / 音出力"+(audio.ok()?"OK":"NG");break;
+    case 1:preview=true;previewAt=millis();menu=false;break;
+    case 2:playNotice(true,false);break;
+    case 3:playNotice(false,true,fix&&navigation.current!=eki::NONE?0:2100216);break;
+    case 4:settings.brightness=settings.brightness>=220?60:settings.brightness+40;changedSettings();break;
+    case 5:settings.rotation=settings.rotation==1?3:1;lcd.setRotation(settings.rotation);changedSettings();break;
+    case 6:resetGps();break;
+    case 7:menu=false;break;
+  }
+  wake();
+}
+class Button {
+public:
+  int pin;bool stable=false,raw=false;uint32_t at=0;
+  Button(int p):pin(p){}
+  void begin() {pinMode(pin,INPUT_PULLUP);}
+  bool poll(uint32_t now) {
+    bool r=digitalRead(pin)==LOW;
+    if(r!=raw) {raw=r;at=now;}
+    if(r!=stable&&eki::elapsed(now,at)>=30) {stable=r;return true;}
+    return false;
+  }
+};
+Button up(pins::VOL_UP),down(pins::VOL_DOWN),bellInput(pins::BELL),voiceInput(pins::VOICE);
+bool chord=false,chordLong=false;
+uint32_t chordAt=0;
+void serviceButtons() {
+  uint32_t now=millis();up.poll(now);down.poll(now);
+  if(bellInput.poll(now)) {bell=bellInput.stable;if(!bell)audio.stop();wake();}
+  if(voiceInput.poll(now)) {voice=voiceInput.stable;if(!voice)audio.stop();wake();}
+  static bool wasAny=false;
+  bool any=up.stable||down.stable;
+  if(up.stable&&down.stable&&!chord) {chord=true;chordLong=false;chordAt=now;wake();}
+  if(chord&&up.stable&&down.stable&&!chordLong&&eki::elapsed(now,chordAt)>=900) {
+    menu=!menu;menuAt=0;chordLong=true;wake();
+  }
+  if(!any&&wasAny) {
+    if(chord) {if(menu&&!chordLong) selectMenu();}
+    chord=false;chordLong=false;
+  }
+  static int lastSingle=0;
+  if(!chord&&any) lastSingle=up.stable?1:-1;
+  if(!any&&wasAny&&lastSingle) {
+    // Chords set lastSingle to zero while both buttons are held.
+    wake();
+    if(menu) menuAt=(menuAt+8+lastSingle)%8;
+    else {settings.volume=constrain(int(settings.volume)+lastSingle*5,0,100);changedSettings();notice="音量を変更";}
+    lastSingle=0;
+  }
+  if(chord)lastSingle=0;
+  wasAny=any;
+}
+void serviceSerial() {
+  for(int i=0;i<128&&Serial.available();++i) {
+    char c=Serial.read();
+    if(c=='\n'||c=='\r') {
+      serialLine.trim();
+      if(serialLine=="status") Serial.printf("v=%s SD=%d stations=%u fix=%d sat=%lu baud=%lu lat=%.6f lon=%.6f volume=%u bell=%d voice=%d\n",VERSION,sdReady,unsigned(stations.size()),fix,(unsigned long)gps.satellites.value(),(unsigned long)baud,latitude,longitude,settings.volume,bell,voice);
+      else if(serialLine=="show") {menu=false;wake();}
+      else if(serialLine=="chime") {playNotice(true,false);wake();}
+      else if(serialLine=="voice") {playNotice(false,true);wake();}
+      else if(serialLine=="gpsreset") resetGps();
+      else if(serialLine.length()) Serial.println("status / show / chime / voice / gpsreset");
+      serialLine="";
+    } else if(serialLine.length()<80&&c>=32) serialLine+=c;
+  }
+}
+void setup() {
+  Serial.begin(115200); // Never wait for a USB host.
+  WiFi.mode(WIFI_OFF);
+  pinMode(pins::GPS_RESET,OUTPUT_OPEN_DRAIN);digitalWrite(pins::GPS_RESET,HIGH);
+  up.begin();down.begin();bellInput.begin();voiceInput.begin();
+  prefs.begin("ekimemo",false);
+  settings.volume=std::min<uint8_t>(100,prefs.getUChar("volume",30));
+  settings.brightness=std::max<uint8_t>(20,prefs.getUChar("light",140));
+  settings.rotation=prefs.getUChar("rotation",1)==3?3:1;
+  lcd.init();lcd.setRotation(settings.rotation);lcd.setTextDatum(textdatum_t::top_left);
+  lcd.setBrightness(settings.brightness);wake();renderStatus();
+  // 1-bit SD avoids both USB pins 19/20 and unnecessary unused data lines.
+  SD_MMC.setPins(pins::SD_CLK,pins::SD_CMD,pins::SD_D0);
+  sdReady=SD_MMC.begin("/sdcard",true,false,20000,5)&&SD_MMC.cardType()!=CARD_NONE;
+  loadConfig();stationReady=stations.begin(sdReady);
+  audio.begin();audio.setVolume(settings.volume);
+  initialising=false;
+  beginBaud(0);notice=stations.issue[0]?stations.issue:"＋と−の長押しでメニュー";
+  Serial.printf("EkimemoWatchi %s; %u stations; SD=%d; PSRAM=%u\n",VERSION,unsigned(stations.size()),sdReady,ESP.getPsramSize());
+}
+void loop() {
+  serviceGps();serviceButtons();audio.tick();serviceSerial();
+  uint32_t now=millis();
+  if(eki::elapsed(now,lastPoll)>=500) {lastPoll=now;updateNavigation();}
+  if(prefsDirty&&eki::elapsed(now,settingAt)>2000) saveSettings();
+  if(menu&&eki::elapsed(now,lastWake)>30000)menu=false;
+  if(screenOn&&!menu&&eki::elapsed(now,lastWake)>=settings.screenMs) {lcd.setBrightness(0);screenOn=false;}
+  if(screenOn&&eki::elapsed(now,lastUi)>=500) {lastUi=now;renderStatus();}
+  delay(1);
+}

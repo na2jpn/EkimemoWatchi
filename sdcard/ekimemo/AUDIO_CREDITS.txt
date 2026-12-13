@@ -1,0 +1,11 @@
+えきめもぉっち 全国駅名案内音声 / ウェーブデータ
+駅の読み＋「駅の近くです」を機械合成。収録音声・鉄道会社公式音声ではありません。
+駅データ: Seo-4d696b75 / station_database contributors (CC BY-SA 4.0; DATA_LICENSE.md)
+https://github.com/Seo-4d696b75/station_database
+音声モデル: HTS Voice “Mei” / MMDAgent Project Team,
+Copyright (c) 2009–2013 Nagoya Institute of Technology, Department of Computer Science.
+Model: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+See MEI_LICENSE.txt. Synthesis: Open JTalk / HTS via pyopenjtalk-plus.
+配布音声: 駅データの読みから合成し、16kHz・モノラル・16bit PCMへ変換。
+この音声セットの配布条件: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+駅名アクセント等は機械合成によるもので、全件の聴取・修正は行っていません。

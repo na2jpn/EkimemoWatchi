@@ -1,3 +1,15 @@
+# 0.1.4 — 2026-12-19
+ESP32-S3 build passed with the same toolchain as 0.1.3. esptool image checksum and hash valid.
+Host tests: consecutive 5 and 10 minute deadlines, station change, GPS loss/recovery, legacy SD setting, rollover.
+Mocked notification branch checked all four BELL/ANN combinations for periodic and station-change events, including LCD and menu state. No on-device or acoustic test.
+
+# 0.1.3 — 2026-12-19
+- ESP32-S3 firmware built with Espressif Xtensa GCC 8.4 (2021r2 patch5), Arduino-ESP32 2.0.17 platform recipes, LovyanGFX 1.2.7, TinyGPSPlus 1.1.0. Direct build with these dependencies; PlatformIO registry unavailable on the build host.
+- esptool 4.9.0: bootloader and 2,531,072-byte app image checksum and hash valid. Original bootloader and partition table verified. Full image contents compared at 0, 0x8000, 0xe000 and 0x10000.
+- Host tests passed: NMEA RMC/GGA parsing, UTC→JST conversion, lost signal, stale timestamps, midnight and millis rollover, GPS resync. Navigation kept 草加 through loss without stale alerts. Station lookup, hysteresis, repeat, WAV parser and 9,372 station CSV records passed.
+- Windows flasher Python command dry run with mocked subprocess: 9 and COM9 select COM9, app-only update at 0x10000. Initial flash selects full image at 0.
+- No physical flashing, LCD, GPS or audio test of 0.1.3. For a quick LCD check use the menu's 駅名標の見本 before first fix. For a live test, confirm a station outdoors and move indoors until the pin changes. The time should continue without a new announcement from stale coordinates.
+
 # 0.1.2
 Target build passed. Region mapping checked for 9,372 unique station codes. Six geographic groups; full/app image, archive hashes checked. No on-device test of this revision.
 

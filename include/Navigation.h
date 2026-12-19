@@ -50,7 +50,13 @@ inline size_t nearest(const XYZ *items,size_t n,double lat,double lon) {
 enum class Event { None, Enter, Repeat };
 class Navigation {
 public:
-  uint32_t settleMs=2000,repeatMs=360000;
+  uint32_t settleMs=2000,repeatMs=300000;
+  void setRepeatSeconds(double seconds,bool legacy) {
+    if(seconds>=30 && seconds<=3600) {
+      // The original nationwide SD pack ships with repeat_seconds=360.
+      repeatMs=legacy && seconds==360 ? 300000 : uint32_t(seconds*1000);
+    }
+  }
   double marginM=10.;
   size_t current=NONE;
   Event update(uint32_t now,bool valid,size_t closest,double closestM,double currentM) {

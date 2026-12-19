@@ -33,9 +33,12 @@ int main() {
   assert(n.update(0,true,soka,100,100)==Event::None);
   assert(n.update(1999,true,soka,100,100)==Event::None);
   assert(n.update(2000,true,soka,100,100)==Event::Enter);
-  assert(n.update(361999,true,soka,100,100)==Event::None);
-  assert(n.update(362000,true,soka,100,100)==Event::Repeat);
+  assert(n.update(301999,true,soka,100,100)==Event::None);
+  assert(n.update(302000,true,soka,100,100)==Event::Repeat);
+  assert(n.update(601999,true,soka,100,100)==Event::None);
+  assert(n.update(602000,true,soka,100,100)==Event::Repeat);
   assert(n.update(722000,false,soka,100,100)==Event::None);
+  assert(n.current==soka);
   // Lost GPS interrupts the new-station settlement timer.
   assert(n.update(723000,true,tokyo,100,200)==Event::None);
   n.update(724000,false,NONE,0,0);
@@ -51,7 +54,20 @@ int main() {
   Navigation w;uint32_t start=UINT32_MAX-999;
   w.update(start,true,0,1,1);
   assert(w.update(start+uint32_t(2000),true,0,1,1)==Event::Enter);
-  assert(w.update(start+uint32_t(362000),true,0,1,1)==Event::Repeat);
+  assert(w.update(start+uint32_t(302000),true,0,1,1)==Event::Repeat);
+  Navigation oldCard;
+  oldCard.setRepeatSeconds(360,true);
+  oldCard.update(0,true,soka,0,0);
+  assert(oldCard.update(2000,true,soka,0,0)==Event::Enter);
+  assert(oldCard.update(302000,false,NONE,0,0)==Event::None);
+  assert(oldCard.update(303000,true,soka,0,0)==Event::Repeat);
+  assert(oldCard.update(602000,true,tokyo,0,100)==Event::None);
+  assert(oldCard.update(604000,true,tokyo,0,100)==Event::Enter);
+  assert(oldCard.update(903999,true,tokyo,0,0)==Event::None);
+  assert(oldCard.update(904000,true,tokyo,0,0)==Event::Repeat);
+  oldCard.setRepeatSeconds(360,false);
+  assert(oldCard.update(1204000,true,tokyo,0,0)==Event::None);
+  assert(oldCard.update(1264000,true,tokyo,0,0)==Event::Repeat);
   WavInfo info;Reader valid=wav();assert(parseWav(valid,info)&&info.rate==22050&&info.bytes==4);
   Reader truncated=wav();truncated.bytes.pop_back();assert(!parseWav(truncated,info));
   Reader bad=wav();bad.bytes[20]=3;assert(!parseWav(bad,info)); // float PCM is unsupported

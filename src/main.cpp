@@ -7,8 +7,10 @@
 #include "StationStore.h"
 #include "AudioPlayer.h"
 #include "StationRegions.h"
+#include "StationClock.h"
 
-static const char *VERSION="0.1.2";
+static const char *VERSION="0.1.4";
+eki::StationClock stationClock;
 Display lcd;
 StationStore stations;
 AudioPlayer audio;
@@ -57,7 +59,7 @@ void loadConfig() {
     char *end=nullptr;double v=strtod(val.c_str(),&end);if(!val.length()||*end||!std::isfinite(v)) continue;
     if(key=="switch_margin_m"&&v>=0&&v<=100) navigation.marginM=v;
     if(key=="settle_ms"&&v>=0&&v<=10000) navigation.settleMs=v;
-    if(key=="repeat_seconds"&&v>=30&&v<=3600) navigation.repeatMs=uint32_t(v*1000);
+    if(key=="repeat_seconds" || key=="chime_seconds") navigation.setRepeatSeconds(v,key=="repeat_seconds");
     if(key=="screen_seconds"&&v>=10&&v<=600) settings.screenMs=uint32_t(v*1000);
   }
 }
@@ -102,6 +104,9 @@ void playNotice(bool doBell,bool doVoice,uint32_t sampleCode=0) {
 }
 void updateNavigation() {
   uint32_t now=millis();fix=freshFix();
+  stationClock.tick(now);
+  if(fix && gps.time.isValid() && gps.time.isUpdated())
+    stationClock.sync(now,gps.time.value(),gps.time.age());
   if(!fix||!stationReady) {navigation.update(now,false,eki::NONE,0,0);return;}
   latitude=gps.location.lat();longitude=gps.location.lng();
   nearestNow=stations.nearest(latitude,longitude);
@@ -113,11 +118,16 @@ void updateNavigation() {
     currentDistance=eki::distance(latitude,longitude,old.lat,old.lon);
   } else currentDistance=nearM;
   auto event=navigation.update(now,true,nearestNow,nearM,currentDistance);
-  if(event!=eki::Event::None) {
+  if(event==eki::Event::Repeat) {
+    // A reminder never requests station speech, wakes the LCD or closes the menu.
+    if(bell) audio.request(true,false,0,false);
+  } else if(event==eki::Event::Enter) {
     menu=false;
     const auto &active=stations.get(navigation.current);
     currentDistance=eki::distance(latitude,longitude,active.lat,active.lon);
     wake();playNotice(bell,voice);
+  }
+  if(event!=eki::Event::None) {
     Serial.printf("STATION %lu %s event=%s lat=%.6f lon=%.6f\n",
       (unsigned long)stations.get(navigation.current).code,stations.get(navigation.current).name,
       event==eki::Event::Enter?"enter":"repeat",latitude,longitude);
@@ -178,7 +188,7 @@ void stationSign(const char *name,const char *kana,bool sample,uint8_t region) {
   String n=name;int width=std::max(1,int(lcd.textWidth(n)));int limit=w-22;
   if(width<=limit) {
     float scale=std::min(2.5f,float(limit)/width);
-    signLine(n,52,scale,18,&fonts::efontJA_24);
+    signLine(n,61,scale,18,&fonts::efontJA_24);
   } else {
     size_t cut=0;int best=INT_MAX, pos=0;
     for(size_t a=0;a<n.length();) {
@@ -188,14 +198,41 @@ void stationSign(const char *name,const char *kana,bool sample,uint8_t region) {
     }
     String first=n.substring(0,cut),second=n.substring(cut);
     int wider=std::max(int(lcd.textWidth(first)),int(lcd.textWidth(second)));
-    float scale=std::min(1.5f,float(limit)/std::max(1,wider));
-    signLine(first,32,scale,4,&fonts::efontJA_24);signLine(second,72,scale,4,&fonts::efontJA_24);
+    float scale=std::min(1.375f,float(limit)/std::max(1,wider));
+    signLine(first,43,scale,4,&fonts::efontJA_24);signLine(second,79,scale,4,&fonts::efontJA_24);
   }
-  signLine(String(kana),107,1,2,&fonts::efontJA_16);
+  signLine(String(kana),110,1,2,&fonts::efontJA_16);
   uint32_t rgb=bandRGB[region];uint16_t band=lcd.color565(rgb>>16,(rgb>>8)&255,rgb&255);
   lcd.fillRect(3,127,w-6,h-130,band);
   lcd.fillCircle(w/2,(127+h-3)/2,10,TFT_WHITE);
   if(sample){lcd.setTextColor(TFT_WHITE,band);lcd.drawString("見本",10,139);}
+}
+
+void signHeader(bool repaint) {
+  static int lastSecond=-2;
+  static bool lastFix=false;
+  const int second=stationClock.seconds();
+  if(!repaint && second==lastSecond && fix==lastFix) return;
+  lcd.setFont(&fonts::efontJA_16);lcd.setTextSize(1);
+  if(repaint || fix!=lastFix) {
+    const uint16_t ink=fix ? lcd.color565(0,125,68) : lcd.color565(93,103,112);
+    lcd.fillRect(6,5,94,20,TFT_WHITE);
+    lcd.fillCircle(16,12,7,ink);
+    lcd.fillTriangle(10,16,22,16,16,24,ink);
+    lcd.fillCircle(16,12,3,TFT_WHITE);
+    if(!fix) {
+      for(int d=-1;d<=2;++d) lcd.drawLine(7,21+d,25,6+d,d<=0?TFT_WHITE:ink);
+      lcd.setTextColor(ink,TFT_WHITE);
+      lcd.drawString("測位待ち",29,6);
+    }
+    lastFix=fix;
+  }
+  if(repaint || second!=lastSecond) {
+    char timeText[9];stationClock.format(timeText);
+    lcd.setTextColor(TFT_BLACK,TFT_WHITE);
+    lcd.drawRightString(timeText,lcd.width()-9,6);
+    lastSecond=second;
+  }
 }
 
 bool preview=false;
@@ -203,14 +240,16 @@ uint32_t previewAt=0;
 void renderStatus() {
   if(preview && (menu || eki::elapsed(millis(),previewAt)>=8000)) preview=false;
   static int64_t painted=-1;
-  bool real=!menu && !initialising && stationReady && fix && navigation.current!=eki::NONE;
+  // Keep the last confirmed sign through GPS loss; alerts still require a fresh fix.
+  bool real=!menu && !initialising && stationReady && navigation.current!=eki::NONE;
   if(preview || real) {
     int64_t key=preview ? int64_t(-2) : int64_t(navigation.current);
     if(painted!=key) {
       if(preview) stationSign("草加","そうか",true,1);
       else {const auto &s=stations.get(navigation.current);stationSign(s.name,s.kana,false,regionOf(s.code));}
-      painted=key;
     }
+    signHeader(painted!=key);
+    painted=key;
     return;
   }
   painted=-1;
@@ -240,13 +279,7 @@ void renderStatus() {
   lcd.setTextColor(TFT_WHITE,0x0841);
   if(initialising) stationName("起動しています",56);
   else if(!stationReady) stationName("駅データ読み込み失敗",56);
-  else if(navigation.current!=eki::NONE) {
-    stationName(stations.get(navigation.current).name,56);
-    lcd.setFont(&fonts::efontJA_16);
-    if(fix) snprintf(buf,sizeof(buf),"付近の駅 / %.0f m",currentDistance);
-    else snprintf(buf,sizeof(buf),"前回の駅・現在地を確認中");
-    lcd.drawString(buf,8,109);
-  } else stationName("GPS測位を待っています",56);
+  else stationName("GPS測位を待っています",56);
   lcd.setFont(&fonts::efontJA_16);
   if(!sdReady) lcd.drawRightString("SDなし",w-8,109);
   lcd.drawString(clip(notice,w-16),8,h-40);

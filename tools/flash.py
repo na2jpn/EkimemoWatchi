@@ -12,8 +12,9 @@ def main():
         if a.list:return 0
         a.port=input('ESP32 COM port (example COM7): ').strip()
     if not a.port: print('No port selected.');return 2
+    if a.port.isdecimal(): a.port='COM'+a.port
     manifest=json.loads((ROOT/'firmware/manifest.json').read_text())
-    filename='EkimemoWatchi_v0.1.2_app.bin' if a.update else 'EkimemoWatchi_v0.1.2_full.bin'
+    filename='EkimemoWatchi_v'+manifest['version']+('_app.bin' if a.update else '_full.bin')
     image=ROOT/'firmware'/filename
     if hashlib.sha256(image.read_bytes()).hexdigest()!=manifest['sha256'][filename]:
         print('Image checksum mismatch. Stopped.');return 2

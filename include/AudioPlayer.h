@@ -6,12 +6,15 @@
 #include "Navigation.h"
 #include "BoardPins.h"
 #include "Feedback.h"
+#include "StartupPcm.h"
 class AudioPlayer {
   static constexpr i2s_port_t PORT=I2S_NUM_0;
   static constexpr uint32_t TONE_RATE=22050,TONE_SAMPLES=3*(TONE_RATE/5);
   File wave;
   eki::WavInfo info;
   uint32_t remaining=0,toneAt=0;
+  static constexpr size_t titleLength=sizeof(eki::startupPcm)/sizeof(int16_t);
+  size_t titleAt=titleLength;
   bool tone=false,ready=false;
   int16_t frames[256*2];
   size_t pending=0,sent=0;
@@ -49,7 +52,13 @@ public:
     i2s_zero_dma_buffer(PORT);ready=true;return true;
   }
   bool ok() const {return ready;}
-  bool busy() const {return tone||bool(wave)||pending||nextPath[0]||keyBeep.playing();}
+  bool busy() const {return titleAt<titleLength||tone||bool(wave)||pending||nextPath[0]||keyBeep.playing();}
+  // Called once after the ANN switch and saved volume have been read.
+  bool startTitle(bool announce) {
+    if(!ready || !announce || !volume) return false;
+    stop();clock(TONE_RATE);titleAt=0;
+    return true;
+  }
   void confirmVolume() {
     if(ready && volume) keyBeep.start();
     else keyBeep.stop();
@@ -57,6 +66,7 @@ public:
   void setVolume(uint8_t v) {volume=v>100?100:v;}
   void stop() {
     keyBeep.stop();
+    titleAt=titleLength;
     if(wave) wave.close();tone=false;remaining=0;pending=sent=0;nextPath[0]=0;
     if(ready) i2s_zero_dma_buffer(PORT);
   }
@@ -88,7 +98,12 @@ public:
       char p[80];strlcpy(p,nextPath,sizeof(p));nextPath[0]=0;openWave(p);
     }
     size_t count=0;
-    if(tone) {
+    if(titleAt<titleLength) {
+      while(count<256 && titleAt<titleLength) {
+        frames[2*count]=frames[2*count+1]=scale(eki::startupPcm[titleAt++]);
+        ++count;
+      }
+    } else if(tone) {
       static const double notes[]={659.255,783.991,1046.502};
       while(count<256&&toneAt<TONE_SAMPLES) {
         uint32_t segment=TONE_RATE/5,part=toneAt/segment,inside=toneAt%segment;

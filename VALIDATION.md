@@ -1,3 +1,9 @@
+# 0.1.8 — 2026-12-21
+Extended the sustained vowel in えきめもーっち！ by 103 ms and smoothed the amplitude envelope.
+ESP32-S3 app 2,589,008 bytes. esptool 4.9.0 checksum and hash valid.
+Startup: 25,481 mono PCM16 samples at 22,050 Hz. Mock I2S test passed (ANN, mute, no SD,
+partial writes, cancel, driver failure and sample comparison). Hardware listening test pending.
+
 # 0.1.7 — 2026-12-21
 ESP32-S3 build, Arduino 2.0.17. App 2,584,464 bytes, esptool 4.9.0 checksum and hash valid.
 Startup: 23,210 samples of 22,050 Hz mono PCM16, identical to the WAV data in the preview.

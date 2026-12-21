@@ -26,4 +26,4 @@ embedded station records.
 “えきめもぉっち！” synthesized using pyopenjtalk-plus with HTS Voice "Mei" (mei_normal),
 released by MMDAgent Project Team, Copyright (c) 2009–2013 Nagoya Institute of
 Technology, Department of Computer Science, CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
-Pitch, speed, sample rate and levels adjusted. See reference/HTS-Mei-LICENSE.txt.
+Pitch, vowel duration, speed, sample rate and levels adjusted. See reference/HTS-Mei-LICENSE.txt.

@@ -8,8 +8,10 @@
 #include "AudioPlayer.h"
 #include "StationRegions.h"
 #include "StationClock.h"
+#include "Feedback.h"
 
-static const char *VERSION="0.1.4";
+static const char *VERSION="0.1.5";
+eki::Feedback feedback;
 eki::StationClock stationClock;
 Display lcd;
 StationStore stations;
@@ -237,9 +239,39 @@ void signHeader(bool repaint) {
 
 bool preview=false;
 uint32_t previewAt=0;
+void drawFeedback() {
+  const int w=lcd.width();
+  const uint16_t bg=lcd.color565(12,25,39);
+  const uint16_t track=lcd.color565(55,73,89);
+  const bool volumePanel=feedback.panel==eki::Panel::Volume;
+  const bool bellPanel=feedback.panel==eki::Panel::Bell;
+  const bool enabled=volumePanel ? settings.volume!=0 : (bellPanel?bell:voice);
+  const uint16_t accent=enabled ? lcd.color565(72,237,167) : lcd.color565(255,191,91);
+  lcd.fillScreen(bg);
+  lcd.setTextColor(TFT_WHITE,bg);
+  const char *label=volumePanel ? (enabled?"音量":"音量　消音") :
+                    (bellPanel?"BELL　チャイム":"ANN　駅名音声");
+  signLine(String(label),24,1,2,&fonts::efontJA_24);
+  String value=volumePanel ? String(unsigned(settings.volume))+"%" : String(enabled?"ON":"OFF");
+  lcd.setTextColor(accent,bg);
+  signLine(value,88,3.75f,1,&fonts::efontJA_24);
+  if(volumePanel) {
+    int fill=(w-56)*settings.volume/100;
+    lcd.fillRect(28,143,w-56,10,track);
+    if(fill) lcd.fillRect(28,143,fill,10,accent);
+  } else {
+    lcd.fillRoundRect(w/2-26,136,52,22,11,enabled?accent:track);
+    lcd.fillCircle(w/2+(enabled?15:-15),147,8,TFT_WHITE);
+  }
+}
 void renderStatus() {
   if(preview && (menu || eki::elapsed(millis(),previewAt)>=8000)) preview=false;
   static int64_t painted=-1;
+  if(feedback.panel!=eki::Panel::None) {
+    if(feedback.dirty) drawFeedback();
+    painted=-1; // Redraw the full sign after the temporary screen.
+    return;
+  }
   // Keep the last confirmed sign through GPS loss; alerts still require a fresh fix.
   bool real=!menu && !initialising && stationReady && navigation.current!=eki::NONE;
   if(preview || real) {
@@ -316,16 +348,22 @@ bool chord=false,chordLong=false;
 uint32_t chordAt=0;
 void serviceButtons() {
   uint32_t now=millis();up.poll(now);down.poll(now);
-  if(bellInput.poll(now)) {bell=bellInput.stable;if(!bell)audio.stop();wake();}
-  if(voiceInput.poll(now)) {voice=voiceInput.stable;if(!voice)audio.stop();wake();}
+  if(bellInput.poll(now)) {
+    bell=bellInput.stable;if(!bell)audio.stop();
+    feedback.show(eki::Panel::Bell,now);wake();
+  }
+  if(voiceInput.poll(now)) {
+    voice=voiceInput.stable;if(!voice)audio.stop();
+    feedback.show(eki::Panel::Voice,now);wake();
+  }
   static bool wasAny=false;
   bool any=up.stable||down.stable;
-  if(up.stable&&down.stable&&!chord) {chord=true;chordLong=false;chordAt=now;wake();}
+  if(up.stable&&down.stable&&!chord) {feedback.dismiss();chord=true;chordLong=false;chordAt=now;wake();}
   if(chord&&up.stable&&down.stable&&!chordLong&&eki::elapsed(now,chordAt)>=900) {
-    menu=!menu;menuAt=0;chordLong=true;wake();
+    menu=!menu;menuAt=0;chordLong=true;feedback.dismiss();wake();
   }
   if(!any&&wasAny) {
-    if(chord) {if(menu&&!chordLong) selectMenu();}
+    if(chord) {if(menu&&!chordLong) {selectMenu();feedback.dismiss();}}
     chord=false;chordLong=false;
   }
   static int lastSingle=0;
@@ -333,8 +371,11 @@ void serviceButtons() {
   if(!any&&wasAny&&lastSingle) {
     // Chords set lastSingle to zero while both buttons are held.
     wake();
-    if(menu) menuAt=(menuAt+8+lastSingle)%8;
-    else {settings.volume=constrain(int(settings.volume)+lastSingle*5,0,100);changedSettings();notice="音量を変更";}
+    if(menu) {menuAt=(menuAt+8+lastSingle)%8;feedback.dismiss();}
+    else {
+      settings.volume=constrain(int(settings.volume)+lastSingle*5,0,100);
+      changedSettings();feedback.show(eki::Panel::Volume,now);audio.confirmVolume();
+    }
     lastSingle=0;
   }
   if(chord)lastSingle=0;
@@ -371,6 +412,9 @@ void setup() {
   sdReady=SD_MMC.begin("/sdcard",true,false,20000,5)&&SD_MMC.cardType()!=CARD_NONE;
   loadConfig();stationReady=stations.begin(sdReady);
   audio.begin();audio.setVolume(settings.volume);
+  // Switches that are already on at boot are not user interactions.
+  bell=bellInput.raw=bellInput.stable=digitalRead(bellInput.pin)==LOW;
+  voice=voiceInput.raw=voiceInput.stable=digitalRead(voiceInput.pin)==LOW;
   initialising=false;
   beginBaud(0);notice=stations.issue[0]?stations.issue:"＋と−の長押しでメニュー";
   Serial.printf("EkimemoWatchi %s; %u stations; SD=%d; PSRAM=%u\n",VERSION,unsigned(stations.size()),sdReady,ESP.getPsramSize());
@@ -382,6 +426,9 @@ void loop() {
   if(prefsDirty&&eki::elapsed(now,settingAt)>2000) saveSettings();
   if(menu&&eki::elapsed(now,lastWake)>30000)menu=false;
   if(screenOn&&!menu&&eki::elapsed(now,lastWake)>=settings.screenMs) {lcd.setBrightness(0);screenOn=false;}
-  if(screenOn&&eki::elapsed(now,lastUi)>=500) {lastUi=now;renderStatus();}
+  feedback.expire(now);
+  if(screenOn&&(feedback.dirty || eki::elapsed(now,lastUi)>=500)) {
+    lastUi=now;renderStatus();feedback.dirty=false;
+  }
   delay(1);
 }

@@ -1,3 +1,9 @@
+# 0.1.5 — 2026-12-21
+
+- ESP32-S3 target build using the same direct Arduino 2.0.17 recipe as 0.1.3. esptool 4.9.0: valid checksum and SHA-256. App size: 2,537,152 bytes.
+- Host tests: core, nmea and feedback passed. Sample 2100216.wav at 70%: digital RMS ratio 3.00072 (+9.54 dB) versus 0.1.4. Tested beep duration and mixing at 8, 16, 22.05, 44.1 and 48 kHz, mute and volume range, timeout and rollover.
+- No physical LCD, loudness, output power or GPS acquisition tests. GPS acquisition settings are unchanged.
+
 # 0.1.4 — 2026-12-19
 ESP32-S3 build passed with the same toolchain as 0.1.3. esptool image checksum and hash valid.
 Host tests: consecutive 5 and 10 minute deadlines, station change, GPS loss/recovery, legacy SD setting, rollover.

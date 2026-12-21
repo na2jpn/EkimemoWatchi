@@ -1,6 +1,6 @@
 {
   "name": "EkimemoWatchi",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "target": "ESP32-S3-LCD-1.47B",
   "flash_mb": 16,
   "psram_mb": 8,
@@ -9,13 +9,13 @@
   "hardware_tested": false,
   "build_verified": true,
   "offsets": {
-    "EkimemoWatchi_v0.1.4_full.bin": "0x0",
-    "EkimemoWatchi_v0.1.4_app.bin": "0x10000"
+    "EkimemoWatchi_v0.1.5_full.bin": "0x0",
+    "EkimemoWatchi_v0.1.5_app.bin": "0x10000"
   },
   "sha256": {
     "bootloader.bin": "2a71d69b471e20c2bac7fb469f3c6a807b3ebee780e348e5889db0da849ca363",
     "partitions.bin": "8f0d6abaa8ca27e9b8f425749232dcfedbecef47ff4b0966b44d312a52b1b48c",
-    "EkimemoWatchi_v0.1.4_full.bin": "cc59f417386c0d9c72bbab06bffad59d53946b617aa99639893f1f50719d0563",
-    "EkimemoWatchi_v0.1.4_app.bin": "36851fa93797dcb89889f2c249402b21d9a9c35eda3d2e7387c5501c0a21ca8a"
+    "EkimemoWatchi_v0.1.5_full.bin": "58741911af38c4a299a29a8dc699d5989bd8adcc6110ef3be70061b2ab3a904e",
+    "EkimemoWatchi_v0.1.5_app.bin": "ab08d81e84095c28350c6cc41bc09f3bc90bfe52ccc395b9024ea13699c3ccc8"
   }
 }

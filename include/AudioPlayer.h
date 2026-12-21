@@ -5,6 +5,7 @@
 #include <driver/i2s.h>
 #include "Navigation.h"
 #include "BoardPins.h"
+#include "Feedback.h"
 class AudioPlayer {
   static constexpr i2s_port_t PORT=I2S_NUM_0;
   static constexpr uint32_t TONE_RATE=22050,TONE_SAMPLES=3*(TONE_RATE/5);
@@ -16,11 +17,15 @@ class AudioPlayer {
   size_t pending=0,sent=0;
   char nextPath[80]={};
   uint8_t volume=30;
+  eki::KeyBeep keyBeep;
+  uint32_t outputRate=TONE_RATE;
   int16_t scale(int32_t sample) const {
-    // Conservative fixed digital cap for the current 8ohm/1W speaker.
-    return int16_t(sample*int32_t(volume)/400);
+    return eki::scalePcm(sample,volume);
   }
-  void clock(uint32_t rate) {i2s_set_clk(PORT,rate,I2S_BITS_PER_SAMPLE_16BIT,I2S_CHANNEL_STEREO);}
+  void clock(uint32_t rate) {
+    if(rate!=outputRate && i2s_set_clk(PORT,rate,I2S_BITS_PER_SAMPLE_16BIT,I2S_CHANNEL_STEREO)==ESP_OK)
+      outputRate=rate;
+  }
   bool openWave(const char *path) {
     wave=SD_MMC.open(path,FILE_READ);
     if(!wave) return false;
@@ -44,9 +49,14 @@ public:
     i2s_zero_dma_buffer(PORT);ready=true;return true;
   }
   bool ok() const {return ready;}
-  bool busy() const {return tone||bool(wave)||pending||nextPath[0];}
+  bool busy() const {return tone||bool(wave)||pending||nextPath[0]||keyBeep.playing();}
+  void confirmVolume() {
+    if(ready && volume) keyBeep.start();
+    else keyBeep.stop();
+  }
   void setVolume(uint8_t v) {volume=v>100?100:v;}
   void stop() {
+    keyBeep.stop();
     if(wave) wave.close();tone=false;remaining=0;pending=sent=0;nextPath[0]=0;
     if(ready) i2s_zero_dma_buffer(PORT);
   }
@@ -99,6 +109,15 @@ public:
         frames[count*2]=frames[count*2+1]=scale(v);++count;
       }
       remaining-=got;if(!remaining) wave.close();
+    }
+    if(keyBeep.playing()) {
+      const size_t limit=count?count:256;
+      size_t i=0;
+      for(;i<limit && keyBeep.playing();++i) {
+        const int16_t mixed=keyBeep.mix(count?frames[i*2]:0,outputRate,volume);
+        frames[i*2]=frames[i*2+1]=mixed;
+      }
+      if(!count) count=i;
     }
     if(count) {pending=count*2*sizeof(int16_t);sent=0;}
   }

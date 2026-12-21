@@ -10,7 +10,7 @@
 #include "StationClock.h"
 #include "Feedback.h"
 
-static const char *VERSION="0.1.5";
+static const char *VERSION="0.1.6";
 eki::Feedback feedback;
 eki::StationClock stationClock;
 Display lcd;

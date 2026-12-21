@@ -94,7 +94,7 @@ public:
         uint32_t segment=TONE_RATE/5,part=toneAt/segment,inside=toneAt%segment;
         double env=std::min(1.,inside/(TONE_RATE*.008))*std::min(1.,(segment-inside)/(TONE_RATE*.04));
         double freq=notes[part<3?part:2];
-        int16_t v=scale(int32_t(20000.*env*std::sin(2.*eki::kPi*freq*toneAt/TONE_RATE)));
+        int16_t v=eki::scaleTone(int32_t(20000.*env*std::sin(2.*eki::kPi*freq*toneAt/TONE_RATE)),volume);
         frames[count*2]=v;frames[count*2+1]=v;++count;++toneAt;
       }
       if(toneAt>=TONE_SAMPLES) tone=false;
@@ -119,6 +119,9 @@ public:
       }
       if(!count) count=i;
     }
-    if(count) {pending=count*2*sizeof(int16_t);sent=0;}
+    if(count) {
+      eki::limitOutput(frames,count);
+      pending=count*2*sizeof(int16_t);sent=0;
+    }
   }
 };

@@ -1,3 +1,8 @@
+# 0.1.6 — 2026-12-21
+ESP32-S3 toolchain as in 0.1.5. esptool 4.9.0 app validation: checksum and SHA-256 passed, 2,537,744 bytes.
+Host tests/feedback.cpp passed with UBSan. At 70%, PCM RMS compared with 0.1.5: Soka 1.98687x, chime 2.00006x. At 100% chime 1.48927x. Checked mixing, extreme samples, full and partial buffers, RMS/peak limits, volume steps and mute.
+No hardware tests or acoustic/electrical measurements.
+
 # 0.1.5 — 2026-12-21
 
 - ESP32-S3 target build using the same direct Arduino 2.0.17 recipe as 0.1.3. esptool 4.9.0: valid checksum and SHA-256. App size: 2,537,152 bytes.

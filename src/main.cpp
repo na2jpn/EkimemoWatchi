@@ -9,9 +9,11 @@
 #include "StationRegions.h"
 #include "StationClock.h"
 #include "GnssStart.h"
+#include "GnssLink.h"
+#include <atomic>
 #include "Feedback.h"
 
-static const char *VERSION="0.1.9";
+static const char *VERSION="0.2.0";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;
@@ -27,20 +29,18 @@ struct Settings {
   uint8_t volume=30,brightness=140,rotation=1;
   uint32_t screenMs=180000;
   uint8_t gnssMode=7;
-  bool beepDuringSearch=false;
+  bool beepDuringSearch=false,optimizeUart=true;
 } settings;
 bool sdReady=false,stationReady=false,screenOn=true,menu=false,initialising=true;
 bool bell=false,voice=false,fix=false,prefsDirty=false,gpsResetting=false;
 uint8_t menuAt=0;
-uint32_t lastWake=0,lastUi=0,lastScan=0,settingAt=0,lastPoll=0,lastChecksumAt=0,resetAt=0;
-uint32_t baud=9600,checksumSeen=0;
+uint32_t lastWake=0,lastUi=0,settingAt=0,lastPoll=0,resetAt=0;
+eki::GnssLink linkGps;
+eki::RxStats rxStats;
+std::atomic<uint32_t> fifoErrors{0},rxFull{0};
 size_t nearestNow=eki::NONE;
 double latitude=0,longitude=0,currentDistance=0;
 String notice="起動中",serialLine;
-const uint32_t BAUDS[]={9600,115200,38400,57600,19200};
-uint8_t baudAt=0;
-bool baudLocked=false;
-
 void wake() {lastWake=millis();screenOn=true;lcd.setBrightness(settings.brightness);}
 void changedSettings() {prefsDirty=true;settingAt=millis();audio.setVolume(settings.volume);wake();}
 void saveSettings() {
@@ -68,17 +68,30 @@ void loadConfig() {
     if(key=="settle_ms"&&v>=0&&v<=10000) navigation.settleMs=v;
     if(key=="repeat_seconds" || key=="chime_seconds") navigation.setRepeatSeconds(v,key=="repeat_seconds");
     if(key=="screen_seconds"&&v>=180&&v<=600) settings.screenMs=uint32_t(v*1000);
+    if(key=="gnss_uart" && (v==0 || v==1)) settings.optimizeUart=v==1;
     if(key=="gnss_mode" && (v==0 || v==3 || v==7)) settings.gnssMode=uint8_t(v);
     if(key=="search_beep" && (v==0 || v==1)) settings.beepDuringSearch=v==1;
   }
 }
-void beginBaud(uint8_t at) {
-  gnss.end();baudAt=at;baud=BAUDS[at];gnss.setRxBufferSize(8192);
-  gnss.begin(baud,SERIAL_8N1,pins::GPS_RX,pins::GPS_TX);
-  lastScan=millis();checksumSeen=gps.passedChecksum();
+void beginGps() {
+  uint32_t now=millis();
+  acquisition.reset(now);linkGps.begin(now);rxStats.newSpeed(now);
+  gnss.setRxBufferSize(8192);
+  gnss.begin(linkGps.baud(),SERIAL_8N1,pins::GPS_RX,pins::GPS_TX);
+  gnss.onReceiveError([](hardwareSerial_error_t error) {
+    if(error==UART_FIFO_OVF_ERROR) ++fifoErrors;
+    if(error==UART_BUFFER_FULL_ERROR) ++rxFull;
+  });
+}
+void changeSpeed(uint32_t now) {
+  gnss.flush(true);
+  gnss.updateBaudRate(linkGps.baud());
+  gnss.flush(false);
+  acquisition.len=0;
+  rxStats.newSpeed(now);
 }
 bool gpsStream(uint32_t now) {
-  return !gpsResetting && baudLocked && eki::elapsed(now,lastChecksumAt)<4000;
+  return !gpsResetting && linkGps.fresh(now);
 }
 bool hasPosition(uint32_t now) {
   return gpsStream(now) && gps.location.isValid() && gps.location.age()<3000;
@@ -91,25 +104,29 @@ void serviceGps() {
   uint32_t now=millis();
   if(gpsResetting) {
     if(eki::elapsed(now,resetAt)<150) return;
-    digitalWrite(pins::GPS_RESET,HIGH);gpsResetting=false;baudLocked=false;
-    gps=TinyGPSPlus();acquisition.reset(now);beginBaud(0);
+    digitalWrite(pins::GPS_RESET,HIGH);gpsResetting=false;
+    gps=TinyGPSPlus();acquisition.reset(now);linkGps.begin(now);changeSpeed(now);
     return;
   }
-  for(int n=0;n<2048&&gnss.available();++n) {
+  const uint32_t before=acquisition.navFrames;
+  int queued=gnss.available(),count=0;
+  for(;count<2048 && gnss.available();++count) {
     char c=gnss.read();
     acquisition.observe(c,gps.encode(c),now);
   }
-  if(gps.passedChecksum()!=checksumSeen) {
-    checksumSeen=gps.passedChecksum();lastChecksumAt=now;baudLocked=true;
-    acquisition.record(now,hasPosition(now),freshFix(now));
+  rxStats.sample(now,queued,count);
+  bool frame=before!=acquisition.navFrames;
+  using Link=eki::GnssLink;
+  bool optimize=settings.optimizeUart && settings.gnssMode!=0;
+  auto action=linkGps.poll(now,frame,optimize);
+  if(frame) acquisition.record(now,hasPosition(now),freshFix(now));
+  if(const char *msg=Link::message(action)) gnss.print(msg);
+  if(action==Link::Boost || action==Link::Scan || action==Link::Restore) changeSpeed(now);
+  if(frame && action==Link::Idle && (linkGps.stage==Link::Done || !optimize)) {
     if(const char *cmd=acquisition.command(now,settings.gnssMode,gpsStream(now))) {
       gnss.print(cmd);
       Serial.printf("GNSS: requested mode %u\n",settings.gnssMode);
     }
-  }
-  if((!baudLocked&&eki::elapsed(now,lastScan)>(baudAt==0?8000u:3000u))||
-     (baudLocked&&eki::elapsed(now,lastChecksumAt)>60000)) {
-    baudLocked=false;beginBaud((baudAt+1)%(sizeof(BAUDS)/sizeof(BAUDS[0])));
   }
 }
 void resetGps() {
@@ -348,9 +365,11 @@ void renderStatus() {
     lcd.setFont(&fonts::efontJA_24);lcd.setTextColor(TFT_CYAN,0x0841);
     lcd.drawString(items[menuAt],8,58);
     lcd.setFont(&fonts::efontJA_16);lcd.setTextColor(TFT_WHITE,0x0841);
-    snprintf(buf,sizeof(buf),"GPS %s / %lu衛星 / %lu baud",fix?"OK":"待機",(unsigned long)gps.satellites.value(),(unsigned long)baud);
+    snprintf(buf,sizeof(buf),"GPS %s / %lu衛星 / %lu %s",fix?"OK":"待機",(unsigned long)gps.satellites.value(),(unsigned long)linkGps.baud(),linkGps.locked?"baud":"探索");
     lcd.drawString(buf,8,92);
-    snprintf(buf,sizeof(buf),"SD %s / 駅 %u / 音量 %u%%",sdReady?"OK":"なし",unsigned(stations.size()),settings.volume);
+    if(menuAt==0) snprintf(buf,sizeof(buf),"RX %lu B/s  OVF %lu  FULL %lu",
+      (unsigned long)rxStats.bps,(unsigned long)fifoErrors.load(),(unsigned long)rxFull.load());
+    else snprintf(buf,sizeof(buf),"SD %s / 駅 %u / 音量 %u%%",sdReady?"OK":"なし",unsigned(stations.size()),settings.volume);
     lcd.drawString(buf,8,112);lcd.drawString(clip(notice,w-16),8,132);
     if(menuAt==0) lcd.drawString(clip(gpsTimes(),w-16),8,151);
     return;
@@ -367,7 +386,7 @@ void renderStatus() {
     lcd.drawString(clip(line,w-16),8,y);
   };
   lcd.setTextColor(fix?TFT_GREEN:TFT_YELLOW,0x0841);
-  snprintf(buf,sizeof(buf),"GPS %lu秒  %lu baud",(unsigned long)((now-acquisition.start)/1000),(unsigned long)baud);
+  snprintf(buf,sizeof(buf),"GPS %lu秒  %lu %s",(unsigned long)((now-acquisition.start)/1000),(unsigned long)linkGps.baud(),linkGps.locked?"baud":"探索");
   String timing=buf;
   if(stream&&gps.time.isValid()&&gps.time.age()<5000) {
     snprintf(buf,sizeof(buf),"  %02u:%02u:%02u",(gps.time.hour()+9)%24,gps.time.minute(),gps.time.second());
@@ -472,11 +491,16 @@ void serviceSerial() {
     char c=Serial.read();
     if(c=='\n'||c=='\r') {
       serialLine.trim();
-      if(serialLine=="status") Serial.printf("v=%s SD=%d stations=%u fix=%d sat=%lu baud=%lu lat=%.6f lon=%.6f volume=%u bell=%d voice=%d\n",VERSION,sdReady,unsigned(stations.size()),fix,(unsigned long)gps.satellites.value(),(unsigned long)baud,latitude,longitude,settings.volume,bell,voice);
-      else if(serialLine=="gnss") Serial.printf("GNSS %s CNO=%u HDOP=%.2f modeRequest=%u bad=%lu gaps=%lu loss=%lu\n",
+      if(serialLine=="status") Serial.printf("v=%s SD=%d stations=%u fix=%d sat=%lu baud=%lu lat=%.6f lon=%.6f volume=%u bell=%d voice=%d\n",VERSION,sdReady,unsigned(stations.size()),fix,(unsigned long)gps.satellites.value(),(unsigned long)linkGps.baud(),latitude,longitude,settings.volume,bell,voice);
+      else if(serialLine=="gnss") {
+        Serial.printf("GNSS %s CNO=%u HDOP=%.2f modeRequest=%u bad=%lu gaps=%lu loss=%lu\n",
         gpsTimes().c_str(),acquisition.signal(millis()),gps.hdop.hdop(),
         acquisition.requested?settings.gnssMode:0,(unsigned long)gps.failedChecksum(),
         (unsigned long)acquisition.gaps,(unsigned long)acquisition.losses);
+        Serial.printf("UART baud=%lu locked=%d RX=%lu B/s peakQueue=%lu OVF=%lu FULL=%lu\n",
+          (unsigned long)linkGps.baud(),linkGps.locked,(unsigned long)rxStats.bps,
+          (unsigned long)rxStats.backlog,(unsigned long)fifoErrors.load(),(unsigned long)rxFull.load());
+      }
       else if(serialLine=="show") {menu=false;wake();}
       else if(serialLine=="chime") {playNotice(true,false);wake();}
       else if(serialLine=="voice") {playNotice(false,true);wake();}
@@ -490,7 +514,7 @@ void setup() {
   Serial.begin(115200); // Never wait for a USB host.
   WiFi.mode(WIFI_OFF);
   pinMode(pins::GPS_RESET,OUTPUT_OPEN_DRAIN);digitalWrite(pins::GPS_RESET,HIGH);
-  acquisition.reset(millis());beginBaud(0);
+  beginGps();
   up.begin();down.begin();bellInput.begin();voiceInput.begin();
   prefs.begin("ekimemo",false);
   settings.volume=std::min<uint8_t>(100,prefs.getUChar("volume",30));
@@ -502,7 +526,7 @@ void setup() {
   // 1-bit SD avoids both USB pins 19/20 and unnecessary unused data lines.
   SD_MMC.setPins(pins::SD_CLK,pins::SD_CMD,pins::SD_D0);
   sdReady=SD_MMC.begin("/sdcard",true,false,20000,5)&&SD_MMC.cardType()!=CARD_NONE;
-  loadConfig();stationReady=stations.begin(sdReady);
+  loadConfig();stationReady=stations.begin(sdReady,serviceGps);
   audio.begin();audio.setVolume(settings.volume);
   // Switches that are already on at boot are not user interactions.
   bell=bellInput.raw=bellInput.stable=digitalRead(bellInput.pin)==LOW;

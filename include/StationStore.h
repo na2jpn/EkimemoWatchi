@@ -12,8 +12,8 @@ class StationStore {
 public:
   bool usingSd=false;
   const char *issue="";
-  bool begin(bool sdReady) {
-    if(sdReady&&SD_MMC.exists("/ekimemo/stations.csv")) loadCsv();
+  bool begin(bool sdReady,void (*pump)()=nullptr) {
+    if(sdReady&&SD_MMC.exists("/ekimemo/stations.csv")) loadCsv(pump);
     points=static_cast<eki::XYZ*>(heap_caps_malloc(count*sizeof(eki::XYZ),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     if(!points) points=static_cast<eki::XYZ*>(malloc(count*sizeof(eki::XYZ)));
     if(!points) {issue="駅データ用メモリ不足";return false;}
@@ -24,10 +24,13 @@ public:
   const eki::Station &get(size_t i) const {return records[i];}
   size_t nearest(double lat,double lon) const {return points?eki::nearest(points,count,lat,lon):eki::NONE;}
 private:
-  void loadCsv() {
+  void loadCsv(void (*pump)()) {
     File f=SD_MMC.open("/ekimemo/stations.csv",FILE_READ);
     if(!f||f.size()<25||f.size()>4000000) {issue="SD駅データ不正: 内蔵使用";return;}
-    size_t capacity=0;while(f.available()) if(f.read()=='\n') ++capacity;
+    size_t capacity=0;
+    while(f.available()) {
+      if(f.read()=='\n' && (++capacity&127)==0 && pump) pump();
+    }
     ++capacity;f.seek(0);
     if(capacity<2||capacity>20002) {issue="SD駅データ件数不正";return;}
     custom=static_cast<eki::Station*>(heap_caps_malloc(capacity*sizeof(eki::Station),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
@@ -50,7 +53,7 @@ private:
       custom[n].code=code;custom[n].lat=lat;custom[n].lon=lon;
       custom[n].name=dest;strcpy(dest,p[1]);dest+=strlen(dest)+1;
       custom[n].kana=dest;strcpy(dest,p[2]);dest+=strlen(dest)+1;++n;
-      if((n&127)==0) delay(1);
+      if((n&127)==0) {if(pump) pump();delay(1);}
     }
     if(valid&&n) {records=custom;count=n;usingSd=true;}
     else {issue="SD駅データ不正: 内蔵使用";cleanup();}

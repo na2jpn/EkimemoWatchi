@@ -1,3 +1,9 @@
+# 0.2.0 — 2026-12-23
+
+- ESP32-S3 (Arduino 2.0.17, LovyanGFX 1.2.7, TinyGPSPlus 1.1.0 with pending fix quality and mode initialized). App 2,596,880 bytes; esptool 4.9.0 checksum and validation hash valid.
+- Host tests: navigation, feedback, NMEA. UBSan NMEA test covers unfixed RMC/GGA, GSV-only and invalid data, time wrap, PCAS checksums, disabled configuration, successful baud change, ignored command and fallback, warm startup at 115200, search and RX rate calculation.
+- Hardware and elapsed time to a usable fix are unverified. No claim of faster satellite acquisition. Receiver-side settings require a working TX path.
+
 # 0.1.9 — 2026-12-23
 
 - ESP32-S3 (Arduino 2.0.17, LovyanGFX 1.2.7, TinyGPSPlus 1.1.0) built. App 2,595,008 bytes, esptool 4.9.0 image checksum and validation hash valid.

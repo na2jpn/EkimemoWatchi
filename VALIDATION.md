@@ -1,3 +1,10 @@
+# 0.1.9 — 2026-12-23
+
+- ESP32-S3 (Arduino 2.0.17, LovyanGFX 1.2.7, TinyGPSPlus 1.1.0) built. App 2,595,008 bytes, esptool 4.9.0 image checksum and validation hash valid.
+- UBSan host tests: core, feedback and NMEA (including GSV, invalid checksums, PCAS04 modes, time rollover, loss counters and initial confirmation beep gate) passed.
+- Simulated LCD and audio using updateNavigation, showStation and loop: entering and repeating with all four switch combinations, drawing before audio, 1 ms elapsed while painting, 180 s on / 300 s repeat, no alerts until GPS recovery passed.
+- No physical receiver, TTFF, power, display, RF or sound measurement. No claim of a measured speedup.
+
 # 0.1.8 — 2026-12-21
 Extended the sustained vowel in えきめもーっち！ by 103 ms and smoothed the amplitude envelope.
 ESP32-S3 app 2,589,008 bytes. esptool 4.9.0 checksum and hash valid.

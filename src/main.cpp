@@ -13,7 +13,7 @@
 #include <atomic>
 #include "Feedback.h"
 
-static const char *VERSION="0.2.0";
+static const char *VERSION="0.2.1";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;
@@ -28,7 +28,7 @@ eki::Navigation navigation;
 struct Settings {
   uint8_t volume=30,brightness=140,rotation=1;
   uint32_t screenMs=180000;
-  uint8_t gnssMode=7;
+  bool allowMode=true;
   bool beepDuringSearch=false,optimizeUart=true;
 } settings;
 bool sdReady=false,stationReady=false,screenOn=true,menu=false,initialising=true;
@@ -36,6 +36,9 @@ bool bell=false,voice=false,fix=false,prefsDirty=false,gpsResetting=false;
 uint8_t menuAt=0;
 uint32_t lastWake=0,lastUi=0,settingAt=0,lastPoll=0,resetAt=0;
 eki::GnssLink linkGps;
+eki::Profile profile;
+bool view60=false;
+constexpr int menuCount=11;
 eki::RxStats rxStats;
 std::atomic<uint32_t> fifoErrors{0},rxFull{0};
 size_t nearestNow=eki::NONE;
@@ -69,7 +72,7 @@ void loadConfig() {
     if(key=="repeat_seconds" || key=="chime_seconds") navigation.setRepeatSeconds(v,key=="repeat_seconds");
     if(key=="screen_seconds"&&v>=180&&v<=600) settings.screenMs=uint32_t(v*1000);
     if(key=="gnss_uart" && (v==0 || v==1)) settings.optimizeUart=v==1;
-    if(key=="gnss_mode" && (v==0 || v==3 || v==7)) settings.gnssMode=uint8_t(v);
+    if(key=="gnss_mode" && (v==0 || v==3 || v==7)) settings.allowMode=v!=0;
     if(key=="search_beep" && (v==0 || v==1)) settings.beepDuringSearch=v==1;
   }
 }
@@ -117,15 +120,20 @@ void serviceGps() {
   rxStats.sample(now,queued,count);
   bool frame=before!=acquisition.navFrames;
   using Link=eki::GnssLink;
-  bool optimize=settings.optimizeUart && settings.gnssMode!=0;
+  acquisition.snapshot(now);
+  bool optimize=profile.optimize();
   auto action=linkGps.poll(now,frame,optimize);
-  if(frame) acquisition.record(now,hasPosition(now),freshFix(now));
+  if(frame) {
+    bool first=acquisition.firstGood==eki::GnssStart::waiting;
+    acquisition.record(now,hasPosition(now),freshFix(now));
+    if(first && acquisition.firstGood!=eki::GnssStart::waiting) wake();
+  }
   if(const char *msg=Link::message(action)) gnss.print(msg);
   if(action==Link::Boost || action==Link::Scan || action==Link::Restore) changeSpeed(now);
   if(frame && action==Link::Idle && (linkGps.stage==Link::Done || !optimize)) {
-    if(const char *cmd=acquisition.command(now,settings.gnssMode,gpsStream(now))) {
+    if(const char *cmd=acquisition.command(now,profile.constellation(),gpsStream(now))) {
       gnss.print(cmd);
-      Serial.printf("GNSS: requested mode %u\n",settings.gnssMode);
+      Serial.printf("GNSS: requested mode %u\n",profile.constellation());
     }
   }
 }
@@ -325,6 +333,16 @@ String gpsTimes() {
   return String("通信")+secondsText(acquisition.firstRx)+" 測位"+secondsText(acquisition.firstPosition)+
     " 精度"+secondsText(acquisition.firstGood)+" 秒";
 }
+String satGroup(const eki::SatView::Counts &s,int k) {
+  return s.valid[k]?String(s.heard[k])+"/"+String(s.seen[k]):String("--");
+}
+String satGroups(const eki::SatView::Counts &s) {
+  return String("GP ")+satGroup(s,0)+"  BD "+satGroup(s,1)+"  GL "+satGroup(s,2);
+}
+String satLevels(const eki::SatView::Counts &s) {
+  if(!s.available()) return "衛星一覧を受信待ち";
+  return String("受信 ")+s.total+"  30以上 "+s.at30+"  40以上 "+s.at40;
+}
 void renderStatus() {
   if(preview && (menu || eki::elapsed(millis(),previewAt)>=8000)) preview=false;
   static int64_t painted=-1;
@@ -360,12 +378,28 @@ void renderStatus() {
   }
   if(menu) {
     const char *items[]={"状態を見る","駅名標の見本","チャイムを確認","駅名音声を確認","明るさを変更","画面を回転","GPSを再起動",
-      settings.beepDuringSearch?"探索中のピッ ON":"探索中のピッ OFF","戻る"};
+      settings.beepDuringSearch?"探索中のピッ ON":"探索中のピッ OFF",view60?"衛星 60秒時点":"衛星 現在","GPS比較モード","戻る"};
+    static_assert(sizeof(items)/sizeof(*items)==menuCount,"menu size");
     lcd.drawString("＋／−で選択・同時押しで実行",8,31);
     lcd.setFont(&fonts::efontJA_24);lcd.setTextColor(TFT_CYAN,0x0841);
     lcd.drawString(items[menuAt],8,58);
     lcd.setFont(&fonts::efontJA_16);lcd.setTextColor(TFT_WHITE,0x0841);
-    snprintf(buf,sizeof(buf),"GPS %s / %lu衛星 / %lu %s",fix?"OK":"待機",(unsigned long)gps.satellites.value(),(unsigned long)linkGps.baud(),linkGps.locked?"baud":"探索");
+    if(menuAt==8) {
+      auto s=view60?acquisition.at60:acquisition.sky.counts(millis());
+      lcd.drawString(view60&&!acquisition.saved60?String("起動60秒後に記録"):satGroups(s),8,92);
+      lcd.drawString(view60&&!s.available()?String("記録なし"):satLevels(s),8,112);
+      lcd.drawString(String("最大 ")+(s.peak?String(s.peak):String("--"))+" dB-Hz   現在のERR "+gps.failedChecksum(),8,132);
+      lcd.drawString("受信/可視  同時押しで切替",8,151);
+      return;
+    }
+    if(menuAt==9) {
+      lcd.drawString(String("現在  ")+eki::Profile::name(profile.active),8,92);
+      lcd.drawString(String("次回  ")+eki::Profile::name(profile.next),8,112);
+      lcd.drawString(notice=="設定保存失敗"?"設定保存失敗":"同時押しで次回設定を変更",8,132);
+      lcd.drawString("電源を入れ直すと反映",8,151);
+      return;
+    }
+    snprintf(buf,sizeof(buf),"%c GPS %s / %lu衛星 / %lu %s",profile.letter(),fix?"OK":"待機",(unsigned long)gps.satellites.value(),(unsigned long)linkGps.baud(),linkGps.locked?"baud":"探索");
     lcd.drawString(buf,8,92);
     if(menuAt==0) snprintf(buf,sizeof(buf),"RX %lu B/s  OVF %lu  FULL %lu",
       (unsigned long)rxStats.bps,(unsigned long)fifoErrors.load(),(unsigned long)rxFull.load());
@@ -401,16 +435,15 @@ void renderStatus() {
     stationName(stage.c_str(),56);
   }
   lcd.setFont(&fonts::efontJA_16);
-  const uint8_t signal=acquisition.signal(now);
-  String level=stream && signal ? String(signal) : String("--");
+  auto sv=acquisition.sky.counts(now);
   String used=stream && gps.satellites.age()<4000 ? String(gps.satellites.value()) : String("--");
-  waitLine(2,86,String("使用 ")+used+"衛星  信号 "+level+" dB-Hz");
   String hdop=stream && gps.hdop.age()<4000 && gps.hdop.hdop()>0 ? String(gps.hdop.hdop(),1) : String("--");
-  waitLine(3,107,String("HDOP ")+hdop+(acquisition.requested ? (settings.gnssMode==7?"  3系要求済":"  2系要求済"):"")+(sdReady?"":"  SDなし"));
-  String counts=String("通信断 ")+acquisition.gaps+"  測位ロス "+acquisition.losses;
-  waitLine(4,h-40,stations.issue[0]?notice:counts);
-  snprintf(buf,sizeof(buf),"ベル%s  音声%s  音量%u%%",bell?"ON":"OFF",voice?"ON":"OFF",settings.volume);
-  waitLine(5,h-20,buf);
+  waitLine(2,86,String("使用 ")+used+"  最大 "+(sv.peak?String(sv.peak):String("--"))+" dB-Hz  HDOP "+hdop);
+  waitLine(3,107,satGroups(sv));
+  waitLine(4,h-40,satLevels(sv));
+  String diag=String(profile.letter())+(acquisition.requested?" 3系要求済":"")+
+    "  ERR "+gps.failedChecksum()+"  通信断 "+acquisition.gaps+(sdReady?"":"  SDなし");
+  waitLine(5,h-20,stations.issue[0]?notice:diag);
 }
 void showStation(bool arrival) {
   if(arrival) {menu=false;preview=false;feedback.dismiss();}
@@ -431,7 +464,15 @@ void selectMenu() {
     case 6:resetGps();break;
     case 7:settings.beepDuringSearch=!settings.beepDuringSearch;
       notice="初回測位までの音量確認音";break;
-    case 8:menu=false;break;
+    case 8:view60=!view60;break;
+    case 9:{
+      uint8_t next=(profile.next+1)%eki::Profile::Count;
+      if(prefs.putUChar("gpsProfile",next)==1) {
+        profile.next=next;notice="電源を入れ直すと反映";
+      } else notice="設定保存失敗";
+      break;
+    }
+    case 10:menu=false;break;
   }
   wake();
 }
@@ -464,7 +505,7 @@ void serviceButtons() {
   bool any=up.stable||down.stable;
   if(up.stable&&down.stable&&!chord) {feedback.dismiss();chord=true;chordLong=false;chordAt=now;wake();}
   if(chord&&up.stable&&down.stable&&!chordLong&&eki::elapsed(now,chordAt)>=900) {
-    menu=!menu;menuAt=0;chordLong=true;feedback.dismiss();wake();
+    menu=!menu;menuAt=0;view60=false;chordLong=true;feedback.dismiss();wake();
   }
   if(!any&&wasAny) {
     if(chord) {if(menu&&!chordLong) {selectMenu();feedback.dismiss();}}
@@ -475,7 +516,7 @@ void serviceButtons() {
   if(!any&&wasAny&&lastSingle) {
     // Chords set lastSingle to zero while both buttons are held.
     wake();
-    if(menu) {menuAt=(menuAt+9+lastSingle)%9;feedback.dismiss();}
+    if(menu) {menuAt=(menuAt+menuCount+lastSingle)%menuCount;feedback.dismiss();}
     else {
       settings.volume=constrain(int(settings.volume)+lastSingle*5,0,100);
       changedSettings();feedback.show(eki::Panel::Volume,now);
@@ -495,8 +536,17 @@ void serviceSerial() {
       else if(serialLine=="gnss") {
         Serial.printf("GNSS %s CNO=%u HDOP=%.2f modeRequest=%u bad=%lu gaps=%lu loss=%lu\n",
         gpsTimes().c_str(),acquisition.signal(millis()),gps.hdop.hdop(),
-        acquisition.requested?settings.gnssMode:0,(unsigned long)gps.failedChecksum(),
+        acquisition.requested?profile.constellation():0,(unsigned long)gps.failedChecksum(),
         (unsigned long)acquisition.gaps,(unsigned long)acquisition.losses);
+        auto sv=acquisition.sky.counts(millis());
+        Serial.printf("profile=%c next=%c %s %s\n",profile.letter(),'A'+profile.next,
+                      satGroups(sv).c_str(),satLevels(sv).c_str());
+        for(int k=0;k<eki::SatView::Systems;++k) if(sv.valid[k]) {
+          const auto &group=acquisition.sky.groups[k].last;
+          Serial.printf("%s ID:CNO",k==0?"GP":k==1?"BD":"GL");
+          for(unsigned j=0;j<group.n;++j) Serial.printf(" %u:%u",group.id[j],group.level[j]);
+          Serial.println();
+        }
         Serial.printf("UART baud=%lu locked=%d RX=%lu B/s peakQueue=%lu OVF=%lu FULL=%lu\n",
           (unsigned long)linkGps.baud(),linkGps.locked,(unsigned long)rxStats.bps,
           (unsigned long)rxStats.backlog,(unsigned long)fifoErrors.load(),(unsigned long)rxFull.load());
@@ -526,7 +576,9 @@ void setup() {
   // 1-bit SD avoids both USB pins 19/20 and unnecessary unused data lines.
   SD_MMC.setPins(pins::SD_CLK,pins::SD_CMD,pins::SD_D0);
   sdReady=SD_MMC.begin("/sdcard",true,false,20000,5)&&SD_MMC.cardType()!=CARD_NONE;
-  loadConfig();stationReady=stations.begin(sdReady,serviceGps);
+  loadConfig();
+  profile.begin(prefs.getUChar("gpsProfile",255),settings.allowMode && settings.optimizeUart);
+  stationReady=stations.begin(sdReady,serviceGps);
   audio.begin();audio.setVolume(settings.volume);
   // Switches that are already on at boot are not user interactions.
   bell=bellInput.raw=bellInput.stable=digitalRead(bellInput.pin)==LOW;
@@ -555,7 +607,8 @@ void loop() {
   }
   if(prefsDirty&&eki::elapsed(now,settingAt)>2000) saveSettings();
   if(menu&&eki::elapsed(now,lastWake)>30000)menu=false;
-  if(screenOn&&!menu&&eki::elapsed(now,lastWake)>=settings.screenMs) {lcd.setBrightness(0);screenOn=false;}
+  if(screenOn&&!menu&&!gpsResetting&&acquisition.firstGood!=eki::GnssStart::waiting&&
+     eki::elapsed(now,lastWake)>=settings.screenMs) {lcd.setBrightness(0);screenOn=false;}
   feedback.expire(now);
   if(screenOn&&(feedback.dirty || ((!initialising || menu) && eki::elapsed(now,lastUi)>=500))) {
     lastUi=now;renderStatus();feedback.dirty=false;

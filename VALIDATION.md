@@ -1,3 +1,10 @@
+# 0.2.1 — 2026-12-23
+
+- ESP32-S3 build (Arduino 2.0.17, LovyanGFX 1.2.7, TinyGPSPlus 1.1.0): 2,601,328 byte application. esptool image checksum and validation hash valid.
+- ASan + UBSan host NMEA tests (leak detection disabled): profiles, baud transition/fallback, interleaved GSV, incomplete pages, duplicate satellites, blank fields, signal drop, 60 s snapshot, stale data, clock rollover.
+- Host navigation/audio tests and a simulated display using the firmware loop: stayed lit through 413 s without a fix, 180 s timeout, wake and render before notification, 300 s reminder, recovery and all switch combinations.
+- No on-device measurements of acquisition time, RF, wiring, or display. Receiver startup state may persist across tests. Compare repeated runs.
+
 # 0.2.0 — 2026-12-23
 
 - ESP32-S3 (Arduino 2.0.17, LovyanGFX 1.2.7, TinyGPSPlus 1.1.0 with pending fix quality and mode initialized). App 2,596,880 bytes; esptool 4.9.0 checksum and validation hash valid.

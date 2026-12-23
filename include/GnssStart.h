@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "SatView.h"
 #include <string.h>
 
 namespace eki {
@@ -11,8 +12,12 @@ struct GnssStart {
   bool requested=false,glonass=false;
   bool connected=false,usable=false;
   uint32_t gaps=0,losses=0;
-  uint8_t peak=0;
-  uint32_t peakAt=0;
+  SatView sky;
+  SatView::Counts at60;
+  bool saved60=false;
+  void snapshot(uint32_t now) {
+    if(!saved60 && now-start>=60000) {at60=sky.counts(now);saved60=true;}
+  }
   char line[112]={};
   unsigned len=0;
   uint32_t navFrames=0;
@@ -28,20 +33,9 @@ struct GnssStart {
     }
     if(strncmp(line+3,"GSV,",4)) return;
     if(line[1]=='G' && line[2]=='L') glonass=true;
-    unsigned field=0;
-    for(const char *p=line;*p && *p!='*';++p) {
-      if(*p!=',') continue;
-      ++field;
-      if(field<7 || field>19 || field%4!=3) continue;
-      unsigned level=0;
-      const char *q=p+1;
-      while(*q>='0' && *q<='9' && level<100) level=10*level+(*q++-'0');
-      if((*q==',' || *q=='*') && level>0 && level<=99 && level>=signal(now)) {
-        peak=level;peakAt=now;
-      }
-    }
+    sky.observe(line,now);
   }
-  uint8_t signal(uint32_t now) const { return now-peakAt<4000 ? peak : 0; }
+  uint8_t signal(uint32_t now) const { return sky.counts(now).peak; }
   void record(uint32_t now,bool position,bool good) {
     if(position && firstPosition==waiting) firstPosition=now-start;
     if(good && firstGood==waiting) firstGood=now-start;

@@ -2,6 +2,19 @@
 #include <stdint.h>
 
 namespace eki {
+struct Profile {
+  enum { Normal, Listen, Legacy, Count };
+  uint8_t active=Normal,next=Normal;
+  void begin(uint8_t saved,bool allowTx) {
+    active=next=(saved<Count?saved:(allowTx?Normal:Listen));
+  }
+  bool optimize() const {return active!=Listen;}
+  uint8_t constellation() const {return active==Legacy?7:0;}
+  char letter() const {return 'A'+active;}
+  static const char *name(uint8_t id) {
+    return id==Normal?"A 通常":id==Listen?"B 受信専用":"C 3系比較";
+  }
+};
 // The L76K may have kept its previous speed through an ESP-only restart.
 // The protocol does not guarantee ACKs: verify baud by fresh RMC/GGA data.
 constexpr uint32_t gpsBauds[]={9600,115200,38400,57600,19200,4800};

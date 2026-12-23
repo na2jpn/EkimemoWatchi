@@ -63,7 +63,7 @@ int main(){
     assert(a.navFrames==1 && !receiver.location.isValid());
     feed(sentence("BDGSV,1,1,01,04,60,100,18,0"),200);
     assert(a.firstRx==100 && a.signal(start+201u)==39);
-    assert(!a.signal(start+4100u));
+    assert(!a.signal(start+8200u));
     assert(!a.command(start+8099u,7,true));
     assert(!a.command(start+8100u,7,false));
     assert(!a.command(start+8100u,0,true));
@@ -88,6 +88,43 @@ int main(){
     a.record(start+100u,true,true);
     assert(!a.command(start+9500u,7,true));
     std::cout<<"PASS startup timers, signal, checksums, search modes, loss counters, beep gating\n";
+  }
+  {
+    eki::Profile p;
+    p.begin(255,true);
+    assert(p.letter()=='A' && p.optimize() && !p.constellation());
+    p.next=1;assert(p.letter()=='A');
+    p.begin(p.next,true);assert(p.letter()=='B' && !p.optimize() && !p.constellation());
+    p.begin(2,true);assert(p.letter()=='C' && p.optimize() && p.constellation()==7);
+    p.begin(255,false);assert(p.letter()=='B');
+    TinyGPSPlus rx;
+    eki::GnssStart a;
+    uint32_t base=UINT32_MAX-57000;
+    a.reset(base);
+    auto feed=[&](std::string payload,unsigned t) {
+      for(char c:sentence(payload)) a.observe(c,rx.encode(c),base+t);
+    };
+    feed("GPGSV,2,1,05,01,00,010,44,02,20,024,30,03,50,055,,04,,,00,0",55900);
+    assert(!a.sky.counts(base+55901).available());
+    feed("BDGSV,1,1,02,01,04,046,39,06,44,310,40,0",55940);
+    feed("GPGSV,2,2,05,05,08,222,29,0",56000);
+    feed("GLGSV,1,1,00,1",56100);
+    auto v=a.sky.counts(base+56200);
+    assert(v.valid[0] && v.valid[1] && v.valid[2] && v.seen[0]==5 && v.heard[0]==3);
+    assert(v.total==5 && v.at30==4 && v.at40==2 && v.peak==44);
+    feed("GPGSV,1,1,33,01,11,000,99,0",56500);
+    feed("GPGSV,2,2,05,05,08,222,99,0",56501);
+    assert(a.signal(base+56502)==44);
+    feed("GPGSV,1,1,02,01,08,111,38,01,08,111,31",59000);
+    a.snapshot(base+59999);assert(!a.saved60);
+    a.snapshot(base+60000);assert(a.saved60);
+    assert(a.at60.peak==40 && a.at60.total==3 && a.at60.at30==3 && a.at60.at40==1);
+    feed("GBGSV,1,1,01,01,04,046,28,0",60500);
+    assert(a.signal(base+60501)==38);
+    a.snapshot(base+70500);
+    assert(!a.signal(base+70500) && a.at60.peak==40);
+    a.reset(base+80000);assert(!a.saved60 && !a.at60.available());
+    std::cout<<"PASS GNSS profiles, interleaved GSV, blank fields, lower peaks, duplicates, expiry and 60s capture\n";
   }
   TinyGPSPlus gps;
   for(char c:sentence("GNRMC,030405.00,A,3549.70856,N,13948.20382,E,0.0,0.0,141226,,,A"))gps.encode(c);

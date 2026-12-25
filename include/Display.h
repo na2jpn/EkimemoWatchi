@@ -8,6 +8,7 @@ class Display: public lgfx::LGFX_Device {
   lgfx::Light_PWM light;
 public:
   Display() {
+    _brightness=0; // Keep backlight off until the saved dimmer level is applied.
     auto b=bus.config();b.spi_host=SPI2_HOST;b.spi_mode=0;b.freq_write=40000000;
     b.pin_sclk=pins::LCD_CLK;b.pin_mosi=pins::LCD_MOSI;b.pin_miso=-1;b.pin_dc=pins::LCD_DC;
     b.spi_3wire=true;b.use_lock=true;b.dma_channel=SPI_DMA_CH_AUTO;bus.config(b);panel.setBus(&bus);

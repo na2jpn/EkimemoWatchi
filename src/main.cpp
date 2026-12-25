@@ -8,12 +8,13 @@
 #include "AudioPlayer.h"
 #include "StationRegions.h"
 #include "StationClock.h"
+#include "Dimmer.h"
 #include "GnssStart.h"
 #include "GnssLink.h"
 #include <atomic>
 #include "Feedback.h"
 
-static const char *VERSION="0.2.1";
+static const char *VERSION="0.2.2";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;
@@ -28,6 +29,9 @@ eki::Navigation navigation;
 struct Settings {
   uint8_t volume=30,brightness=140,rotation=1;
   uint32_t screenMs=180000;
+  eki::Dimmer dimmer;
+  bool mapMode=true;
+  int mapSettleMs=-1;
   bool allowMode=true;
   bool beepDuringSearch=false,optimizeUart=true;
 } settings;
@@ -44,10 +48,15 @@ std::atomic<uint32_t> fifoErrors{0},rxFull{0};
 size_t nearestNow=eki::NONE;
 double latitude=0,longitude=0,currentDistance=0;
 String notice="起動中",serialLine;
-void wake() {lastWake=millis();screenOn=true;lcd.setBrightness(settings.brightness);}
+void applyBrightness() {
+  const auto level=settings.dimmer.level(stationClock.seconds(),settings.brightness);
+  if(screenOn && lcd.getBrightness()!=level) lcd.setBrightness(level);
+}
+void wake() {lastWake=millis();screenOn=true;applyBrightness();}
 void changedSettings() {prefsDirty=true;settingAt=millis();audio.setVolume(settings.volume);wake();}
 void saveSettings() {
   prefs.putUChar("volume",settings.volume);prefs.putUChar("light",settings.brightness);
+  prefs.putUChar("nightLight",settings.dimmer.night);
   prefs.putUChar("rotation",settings.rotation);prefsDirty=false;
 }
 static uint32_t bandRGB[]={0x65ad34,0x008044,0xf18300,0x0068a9,0x00a4d9,0xdb3327};
@@ -67,7 +76,13 @@ void loadConfig() {
     for(unsigned i=0;i<6;i++) if(key==keys[i] && val.length()==6 && strspn(val.c_str(),"0123456789abcdefABCDEF")==6)
       bandRGB[i]=strtoul(val.c_str(),nullptr,16);
     char *end=nullptr;double v=strtod(val.c_str(),&end);if(!val.length()||*end||!std::isfinite(v)) continue;
+    if(key=="station_map" && (v==0 || v==1)) settings.mapMode=v==1;
+    if(v>=0 && v<=23 && v==int(v)) {
+      if(key=="night_start") settings.dimmer.start=uint8_t(v);
+      if(key=="night_end") settings.dimmer.end=uint8_t(v);
+    }
     if(key=="switch_margin_m"&&v>=0&&v<=100) navigation.marginM=v;
+    if(key=="map_settle_ms"&&v>=0&&v<=10000) settings.mapSettleMs=int(v);
     if(key=="settle_ms"&&v>=0&&v<=10000) navigation.settleMs=v;
     if(key=="repeat_seconds" || key=="chime_seconds") navigation.setRepeatSeconds(v,key=="repeat_seconds");
     if(key=="screen_seconds"&&v>=180&&v<=600) settings.screenMs=uint32_t(v*1000);
@@ -159,15 +174,18 @@ void updateNavigation() {
   stationClock.tick(now);
   if(fix && gps.time.isValid() && gps.time.isUpdated())
     stationClock.sync(now,gps.time.value(),gps.time.age());
+  applyBrightness();
   if(!fix||!stationReady) {navigation.update(now,false,eki::NONE,0,0);return;}
+  // Never confirm a candidate by polling the very same position twice.
+  if(!gps.location.isUpdated()) return;
   latitude=gps.location.lat();longitude=gps.location.lng();
   nearestNow=stations.nearest(latitude,longitude);
   if(nearestNow==eki::NONE) return;
   const auto &s=stations.get(nearestNow);
-  double nearM=eki::distance(latitude,longitude,s.lat,s.lon);
+  double nearM=eki::stationScoreM(settings.mapMode,latitude,longitude,s);
   if(navigation.current!=eki::NONE) {
     const auto &old=stations.get(navigation.current);
-    currentDistance=eki::distance(latitude,longitude,old.lat,old.lon);
+    currentDistance=eki::stationScoreM(settings.mapMode,latitude,longitude,old);
   } else currentDistance=nearM;
   auto event=navigation.update(now,true,nearestNow,nearM,currentDistance);
   if(event==eki::Event::Repeat) {
@@ -175,7 +193,7 @@ void updateNavigation() {
     if(bell) audio.request(true,false,0,false);
   } else if(event==eki::Event::Enter) {
     const auto &active=stations.get(navigation.current);
-    currentDistance=eki::distance(latitude,longitude,active.lat,active.lon);
+    currentDistance=eki::stationScoreM(settings.mapMode,latitude,longitude,active);
     showStation(true);playNotice(bell,voice);
   }
   if(event!=eki::Event::None) {
@@ -382,7 +400,10 @@ void renderStatus() {
     static_assert(sizeof(items)/sizeof(*items)==menuCount,"menu size");
     lcd.drawString("＋／−で選択・同時押しで実行",8,31);
     lcd.setFont(&fonts::efontJA_24);lcd.setTextColor(TFT_CYAN,0x0841);
-    lcd.drawString(items[menuAt],8,58);
+    if(menuAt==4) {
+      const char *period=settings.dimmer.dim(stationClock.seconds())?"夜":"昼";
+      lcd.drawString(String("明るさ ")+period+"  "+((lcd.getBrightness()*100+127)/255)+"%",8,58);
+    } else lcd.drawString(items[menuAt],8,58);
     lcd.setFont(&fonts::efontJA_16);lcd.setTextColor(TFT_WHITE,0x0841);
     if(menuAt==8) {
       auto s=view60?acquisition.at60:acquisition.sky.counts(millis());
@@ -459,7 +480,10 @@ void selectMenu() {
     case 1:preview=true;previewAt=millis();menu=false;break;
     case 2:playNotice(true,false);break;
     case 3:playNotice(false,true,fix&&navigation.current!=eki::NONE?0:2100216);break;
-    case 4:settings.brightness=settings.brightness>=220?60:settings.brightness+40;changedSettings();break;
+    case 4:
+      if(settings.dimmer.dim(stationClock.seconds())) settings.dimmer.cycleNight();
+      else settings.brightness=settings.brightness>=220?60:settings.brightness+40;
+      changedSettings();break;
     case 5:settings.rotation=settings.rotation==1?3:1;lcd.setRotation(settings.rotation);changedSettings();break;
     case 6:resetGps();break;
     case 7:settings.beepDuringSearch=!settings.beepDuringSearch;
@@ -570,15 +594,18 @@ void setup() {
   settings.volume=std::min<uint8_t>(100,prefs.getUChar("volume",30));
   settings.brightness=std::max<uint8_t>(20,prefs.getUChar("light",140));
   settings.rotation=prefs.getUChar("rotation",1)==3?3:1;
+  const uint8_t night=prefs.getUChar("nightLight",24);
+  if(night==8||night==16||night==24||night==40) settings.dimmer.night=night;
   lcd.init();lcd.setRotation(settings.rotation);lcd.setTextDatum(textdatum_t::top_left);
-  lcd.setBrightness(settings.brightness);wake();
+  wake();
   stationSign("えきめもぉっち！",VERSION,false,1);
   // 1-bit SD avoids both USB pins 19/20 and unnecessary unused data lines.
   SD_MMC.setPins(pins::SD_CLK,pins::SD_CMD,pins::SD_D0);
   sdReady=SD_MMC.begin("/sdcard",true,false,20000,5)&&SD_MMC.cardType()!=CARD_NONE;
-  loadConfig();
+  loadConfig();applyBrightness();
+  navigation.configureTiming(settings.mapMode,settings.mapSettleMs);
   profile.begin(prefs.getUChar("gpsProfile",255),settings.allowMode && settings.optimizeUart);
-  stationReady=stations.begin(sdReady,serviceGps);
+  stationReady=stations.begin(sdReady,settings.mapMode,serviceGps);
   audio.begin();audio.setVolume(settings.volume);
   // Switches that are already on at boot are not user interactions.
   bell=bellInput.raw=bellInput.stable=digitalRead(bellInput.pin)==LOW;

@@ -1,4 +1,5 @@
 #include "Navigation.h"
+#include "Dimmer.h"
 #include <cassert>
 #include <cstring>
 #include <iostream>
@@ -25,6 +26,44 @@ int main() {
   assert(std::abs(distance(0,0,0,1)-111194.9266)<.1);
   assert(std::isfinite(distance(0,0,0,180)));
   std::vector<XYZ> p;for(auto &s:STATIONS)p.push_back(xyz(s.lat,s.lon));
+  // Rounded samples along Route 4, derived from GSI experimental_bvmap.
+  // Only the two unwanted stations are observations, not the exact GPS track.
+  auto compare=[&](double lat,double lon,const char *legacy,const char *map) {
+    const auto &a=STATIONS[nearest(p.data(),p.size(),lat,lon)];
+    const auto &b=STATIONS[nearestMap(STATIONS,p.size(),lat,lon)];
+    assert(std::string(a.name)==legacy && std::string(b.name)==map);
+    assert(stationScoreM(true,lat,lon,b)<=stationScoreM(true,lat,lon,a));
+  };
+  compare(35.758593,139.802612,"小菅","北千住");
+  compare(35.759455,139.802877,"小菅","五反野");
+  compare(35.784804,139.802936,"西新井","梅島");
+  compare(35.785880,139.802901,"竹ノ塚","梅島");
+  compare(35.759039,139.812935,"小菅","小菅");
+  compare(35.777323,139.790372,"西新井","西新井");
+  compare(35.828476,139.803397,"草加","草加");
+  // Boso Peninsula: differences between metrics, not verified check-ins.
+  compare(35.378680,139.941911,"木更津","祇園(千葉)");
+  compare(35.353216,139.920362,"君津","木更津");
+  compare(35.119909,140.127332,"安房天津","安房鴨川");
+  compare(35.148411,140.294557,"勝浦","鵜原");
+  Dimmer dim;
+  assert(dim.level(-1,140)==24 && dim.level(0,140)==24);
+  assert(dim.level(6*3600-1,140)==24 && dim.level(6*3600,140)==140);
+  assert(dim.level(17*3600-1,140)==140 && dim.level(17*3600,140)==24);
+  dim.cycleNight();assert(dim.level(0,140)==40 && dim.level(0,20)==20);
+  dim.cycleNight();assert(dim.level(0,140)==8 && dim.level(36000,140)==140);
+  dim.start=dim.end;assert(!dim.dim(0) && !dim.dim(-1));
+  dim.start=1;assert(dim.dim(3600) && !dim.dim(0) && !dim.dim(21600));
+  Navigation shorter;
+  shorter.configureTiming(true,-1);
+  assert(shorter.update(0,true,1,0,0)==Event::None);
+  assert(shorter.update(999,true,1,0,0)==Event::None);
+  assert(shorter.update(1000,true,1,0,0)==Event::Enter);
+  assert(shorter.update(2000,true,2,20,40)==Event::None);
+  assert(shorter.update(3000,true,1,10,10)==Event::None && shorter.current==1);
+  shorter.configureTiming(true,2000);assert(shorter.settleMs==2000);
+  shorter.configureTiming(false,500);assert(shorter.settleMs==2000);
+  shorter.settleMs=3500;shorter.configureTiming(true,-1);assert(shorter.settleMs==3500);
   size_t soka=nearest(p.data(),p.size(),35.828476,139.803397);
   assert(STATIONS[soka].code==2100216);
   size_t tokyo=nearest(p.data(),p.size(),35.681236,139.767125);

@@ -1,3 +1,11 @@
+# 0.2.2 — 2026-12-25
+
+- ESP32-S3, Arduino 2.0.17 (qio_opi), LovyanGFX 1.2.7, vendored TinyGPSPlus. 2,587,120 bytes; esptool 4.9.0 checksum and validation hash valid. Host core, NMEA and feedback tests passed with UBSan.
+- Route 4, northbound and southbound at 30/50/70 km/h (synthetic 1 Hz). Old: 北千住 → 小菅 → 五反野 → 梅島 → 西新井 → 竹ノ塚. New: 北千住 → 五反野 → 梅島 → 竹ノ塚. Reverse order southbound. Both omitted stations still win at their actual coordinates.
+- Raw spherical nearest intervals, before hysteresis: 小菅 ~203 m, 西新井 ~200 m along the sampled road. GRS80 ellipsoidal distances still select both. These are lengths of sections, not measured GPS errors. Boso samples compare algorithms only; no app telemetry or driver track available.
+- Source for road test coordinates: 国土地理院「地理院地図Vector（仮称）提供実験」ベクトルタイルを加工 (https://github.com/gsi-cyberjapan/gsimaps-vector-experiment ; experimental_bvmap, z16 Route 4 and z14 Boso). Station attribution: DATA_LICENSE.md.
+- Tested dimmer before first sync, midnight, 06:00, 17:00, level changes, disable and daytime window. No physical flash, LCD brightness measurement, or live check-in verification.
+
 # 0.2.1 — 2026-12-23
 
 - ESP32-S3 build (Arduino 2.0.17, LovyanGFX 1.2.7, TinyGPSPlus 1.1.0): 2,601,328 byte application. esptool image checksum and validation hash valid.

@@ -11,18 +11,24 @@ class StationStore {
   const eki::Station *records=STATIONS;
 public:
   bool usingSd=false;
+  bool mapMode=true;
   const char *issue="";
-  bool begin(bool sdReady,void (*pump)()=nullptr) {
+  bool begin(bool sdReady,bool useMap,void (*pump)()=nullptr) {
     if(sdReady&&SD_MMC.exists("/ekimemo/stations.csv")) loadCsv(pump);
+    mapMode=useMap;
+    if(mapMode) return true;
     points=static_cast<eki::XYZ*>(heap_caps_malloc(count*sizeof(eki::XYZ),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     if(!points) points=static_cast<eki::XYZ*>(malloc(count*sizeof(eki::XYZ)));
     if(!points) {issue="駅データ用メモリ不足";return false;}
     for(size_t i=0;i<count;++i) points[i]=eki::xyz(records[i].lat,records[i].lon);
     return true;
   }
-  size_t size() const {return points?count:0;}
+  size_t size() const {return (mapMode||points)?count:0;}
   const eki::Station &get(size_t i) const {return records[i];}
-  size_t nearest(double lat,double lon) const {return points?eki::nearest(points,count,lat,lon):eki::NONE;}
+  size_t nearest(double lat,double lon) const {
+    if(mapMode) return eki::nearestMap(records,count,lat,lon);
+    return points?eki::nearest(points,count,lat,lon):eki::NONE;
+  }
 private:
   void loadCsv(void (*pump)()) {
     File f=SD_MMC.open("/ekimemo/stations.csv",FILE_READ);

@@ -47,10 +47,37 @@ inline size_t nearest(const XYZ *items,size_t n,double lat,double lon) {
   }
   return at;
 }
+// Map-style Voronoi cells: latitude and longitude have equal weight.
+// The common scale expresses the hysteresis in latitude-equivalent metres,
+// not a physical distance to the station. Only used for the Japan dataset.
+inline double mapScore(double lat,double lon,const Station &s) {
+  const double dy=lat-s.lat,dx=lon-s.lon;
+  return dx*dx+dy*dy;
+}
+inline size_t nearestMap(const Station *items,size_t n,double lat,double lon) {
+  double best=std::numeric_limits<double>::infinity();
+  size_t at=NONE;
+  for(size_t i=0;i<n;++i) {
+    const double score=mapScore(lat,lon,items[i]);
+    if(score<best) {best=score;at=i;}
+  }
+  return at;
+}
+inline double stationScoreM(bool mapMode,double lat,double lon,const Station &s) {
+  return mapMode ? std::sqrt(mapScore(lat,lon,s))*(6371000.*kPi/180.)
+                 : distance(lat,lon,s.lat,s.lon);
+}
 enum class Event { None, Enter, Repeat };
 class Navigation {
 public:
   uint32_t settleMs=2000,repeatMs=300000;
+  // Old SD packs specify 2000 ms. Retain custom values and make the
+  // map-mode override explicit so the old delay can also be selected.
+  void configureTiming(bool mapMode,int mapSettleMs) {
+    if(!mapMode) return;
+    if(mapSettleMs>=0) settleMs=uint32_t(mapSettleMs);
+    else if(settleMs==2000) settleMs=1000;
+  }
   void setRepeatSeconds(double seconds,bool legacy) {
     if(seconds>=30 && seconds<=3600) {
       // The original nationwide SD pack ships with repeat_seconds=360.

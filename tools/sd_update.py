@@ -11,6 +11,14 @@ import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
+# Firmware 0.2.6 acknowledges exactly 2048 bytes at a time. Split only
+# the host writes, ending each burst with a short USB packet.
+BURSTS = (255, 127, 63)
+
+
+class RetryTransfer(RuntimeError):
+    """The session must end before the file can be retried."""
+
 
 def choose_port(port):
     if not port:
@@ -91,6 +99,8 @@ def response(port, seconds=18, hello=False):
         if not line.startswith(b'EKISD1 '):
             continue  # unrelated boot and GNSS diagnostics
         msg = line[7:].decode('ascii')
+        if msg == 'ERR TIMEOUT':
+            raise RetryTransfer('Device: ERR TIMEOUT')
         if msg.startswith('ERR '):
             raise RuntimeError('Device: ' + msg)
         if not hello and msg.startswith('READY '):
@@ -101,7 +111,14 @@ def response(port, seconds=18, hello=False):
 
 def send(port, data):
     if port.write(data) != len(data):
-        raise IOError('Short USB write')
+        raise RetryTransfer('Short USB write')
+
+
+def send_block(port, data, burst):
+    for start in range(0, len(data), burst):
+        if start:
+            time.sleep(0.002 if burst == 63 else 0.0015)
+        send(port, data[start:start+burst])
 
 
 def connect(name, wait=40):
@@ -132,23 +149,28 @@ def connect(name, wait=40):
     raise TimeoutError('Check COM port, firmware 0.2.6+, and close serial monitors.')
 
 
-def transfer(port, items):
+def transfer(port, items, burst=BURSTS[0]):
     changed = 0
     for idx, (name, path, digest) in enumerate(items, 1):
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() != digest:
             raise ValueError('File changed since validation: ' + name)
         print('[%d/%d] %s' % (idx, len(items), name), end=' ', flush=True)
-        send(port, ('PUT %s %d %08x\n' % (name, len(data), zlib.crc32(data))).encode('ascii'))
-        msg = response(port)
-        if msg == 'SAME':
-            print('unchanged')
-            continue
-        for pos in range(0, len(data), 2048):
-            if msg != 'NEXT %d' % pos:
-                raise RuntimeError('Unexpected offset: ' + msg)
-            send(port, data[pos:pos+2048])
+        stage = 'waiting for PUT reply'
+        try:
+            send(port, ('PUT %s %d %08x\n' % (name, len(data), zlib.crc32(data))).encode('ascii'))
             msg = response(port)
+            if msg == 'SAME':
+                print('unchanged')
+                continue
+            for pos in range(0, len(data), 2048):
+                if msg != 'NEXT %d' % pos:
+                    raise RuntimeError('Unexpected offset: ' + msg)
+                stage = 'block %d/%d, offset %d' % (pos//2048+1, (len(data)+2047)//2048, pos)
+                send_block(port, data[pos:pos+2048], burst)
+                msg = response(port)
+        except (OSError, RetryTransfer) as exc:
+            raise RetryTransfer('%s (%s): %s' % (name, stage, exc)) from exc
         if msg != 'DONE':
             raise RuntimeError('Missing SD verification: ' + msg)
         changed += 1
@@ -162,9 +184,23 @@ def transfer(port, items):
 
 
 def run(name, items):
-    print('Waiting for EkimemoWatchi on %s. Keep USB connected.' % name)
-    with connect(name) as port:
-        transfer(port, items)
+    print('SD updater 0.2.6-r2 on %s. Keep USB connected.' % name)
+    for attempt in range(6):
+        burst = BURSTS[min(attempt, len(BURSTS)-1)]
+        print('Connecting to %s (burst %d bytes)...' % (name, burst), flush=True)
+        port = connect(name)
+        try:
+            with port:
+                return transfer(port, items, burst)
+        except (OSError, RetryTransfer) as exc:
+            if attempt == 5:
+                raise
+            # Do not inject commands into a receiver that may still be in
+            # binary mode. It aborts after 12 s and restarts 1 s later.
+            pause = 4 if 'Device: ERR TIMEOUT' in str(exc) else 16
+            print('\n%s\nAuto retry %d/5 in %ds. Rechecking SD; verified files will be skipped.'
+                  % (exc, attempt+1, pause), flush=True)
+            time.sleep(pause)
 
 
 def choose_layout(firmware=False):

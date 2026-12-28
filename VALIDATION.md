@@ -1,5 +1,6 @@
 # 0.2.6 — 2026-12-29
 
+- Windows uploader r2 (same 0.2.6 firmware): Linux PTY tests passed for 35 images and simulated loss of one byte in two consecutive sessions. Received ERR TIMEOUT, reconnected twice, skipped the valid file, and finished with exact SD contents. No hardware confirmation of this fix.
 - ESP32-S3 app 2,714,784 bytes, esptool 4.9.0 checksum and validation hash verified. Preserved 0.2.5 full-image prefix through 0xFFFF. App-only update is at 0x10000.
 - Linux PTY, Python/pyserial and firmware UsbSd receiver on a temporary filesystem: 35 writes, 35 skips on second run, 34 replacements and 1 identical file for equal text size. Untouched audio and configuration. Checked invalid destination, broken CRC, invalid EKC, incomplete transfer and recovery between renames. Run python3 tests/usb_sd.py with g++ and pyserial installed.
 - Host regression with station sign, delay for long announcements, 5/15/45/75 s character rotation, 180 s display timeout, 300 s repeat, sound off and on, missing images and 9,372 station navigation.

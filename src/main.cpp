@@ -16,9 +16,10 @@
 #include "Feedback.h"
 #include "TitleScreen.h"
 #include "CharacterCard.h"
-#include "UsbSd.h"
+#include "CardPack.h"
+#include <esp_ota_ops.h>
 
-static const char *VERSION="0.2.6";
+static const char *VERSION="0.2.7";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;
@@ -643,6 +644,50 @@ void serviceButtons() {
 }
 static eki::UsbSd sdTransfer;
 static bool usbBufferReady=false;
+struct PackSource {
+  const esp_partition_t *part;
+  bool readAt(uint32_t off,void *dst,size_t len) {
+    if(off>eki::CardPack::capacity||len>eki::CardPack::capacity-off)return false;
+    return esp_partition_read(part,eki::CardPack::address-part->address+off,dst,len)==ESP_OK;
+  }
+  void pump(){serviceGps();delay(1);}
+  void progress(unsigned i,unsigned count,const char *name) {
+    lcd.fillRect(0,42,320,78,TFT_BLACK);
+    lcd.drawString(String(i)+" / "+String(count),12,45);
+    lcd.drawString(name,12,80);
+  }
+};
+bool canStage(){
+  auto p=esp_ota_get_running_partition();
+  return p && p->address==0x10000 && p->size==0x700000 &&
+         ESP.getSketchSize()>0 && ESP.getSketchSize()<=eki::CardPack::address-p->address;
+}
+void installPack() {
+  if(!canStage())return;
+  PackSource src{esp_ota_get_running_partition()};
+  eki::CardPack pack;
+  if(!pack.pending(src,prefs.getULong64("packDone",0)))return;
+  lcd.fillScreen(TFT_BLACK);
+  lcd.setFont(&fonts::efontJA_16);
+  lcd.setTextColor(TFT_WHITE,TFT_BLACK);
+  lcd.drawString("SDカード更新中　画像を確認",12,10);
+  lcd.drawString("電源を切らないでください",12,132);
+  const char *err=sdReady?pack.install(src,sdTransfer):"NO SD";
+  if(!err&&prefs.putULong64("packDone",pack.token)!=sizeof(uint64_t))err="SAVE";
+  lcd.fillScreen(TFT_BLACK);
+  if(err){
+    lcd.drawString(String("SD ERROR: ")+err,12,28);
+    lcd.drawString("SDを確認して再起動",12,76);
+    Serial.printf("SD ERROR: %s at %u\n",err,unsigned(pack.pos+1));
+  }else{
+    lcd.drawString(String("SD OK  ")+pack.count+" / "+pack.count,12,24);
+    lcd.drawString(String("更新 ")+pack.written+"   一致 "+pack.kept,12,65);
+    lcd.drawString("更新が完了しました",12,110);
+    Serial.printf("SD OK: %u verified, %u written, %u unchanged\n",pack.count,pack.written,pack.kept);
+  }
+  for(uint32_t start=millis();millis()-start<(err?7000u:5000u);){serviceGps();delay(5);}
+  painted=-1;drawTitle();wake();
+}
 struct UsbPort {
   unsigned files=0;
   void pump(){serviceGps();delay(1);}
@@ -685,7 +730,8 @@ void serviceSerial() {
     if(c=='\n'||c=='\r') {
       serialLine.trim();
       if(serialLine=="EKISD1") {serialLine="";transferSd();return;}
-      if(serialLine=="status") Serial.printf("v=%s SD=%d stations=%u fix=%d sat=%lu baud=%lu lat=%.6f lon=%.6f volume=%u bell=%d voice=%d\n",VERSION,sdReady,unsigned(stations.size()),fix,(unsigned long)gps.satellites.value(),(unsigned long)linkGps.baud(),latitude,longitude,settings.volume,bell,voice);
+      if(serialLine=="stage?") Serial.println(canStage()?"EKISTAGE1 380000 710000":"NO STAGE");
+      else if(serialLine=="status") Serial.printf("v=%s SD=%d stations=%u fix=%d sat=%lu baud=%lu lat=%.6f lon=%.6f volume=%u bell=%d voice=%d\n",VERSION,sdReady,unsigned(stations.size()),fix,(unsigned long)gps.satellites.value(),(unsigned long)linkGps.baud(),latitude,longitude,settings.volume,bell,voice);
       else if(serialLine=="gnss") {
         Serial.printf("GNSS %s CNO=%u HDOP=%.2f modeRequest=%u bad=%lu gaps=%lu loss=%lu\n",
         gpsTimes().c_str(),acquisition.signal(millis()),gps.hdop.hdop(),
@@ -736,6 +782,7 @@ void setup() {
   loadConfig();applyBrightness();
   navigation.configureTiming(settings.mapMode,settings.mapSettleMs);
   profile.begin(prefs.getUChar("gpsProfile",255),settings.allowMode && settings.optimizeUart);
+  installPack();
   stationReady=stations.begin(sdReady,settings.mapMode,serviceGps);
   audio.begin();audio.setVolume(settings.volume);
   // Switches that are already on at boot are not user interactions.

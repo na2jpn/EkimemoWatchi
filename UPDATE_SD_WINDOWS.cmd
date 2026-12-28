@@ -6,12 +6,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-py -3 -c "import serial" >nul 2>nul
+py -3 -m esptool version >nul 2>nul
 if errorlevel 1 (
-  py -3 -m pip install pyserial==3.5
+  py -3 -m pip install esptool==4.9.0
   if errorlevel 1 exit /b 1
 )
-py -3 tools\sd_update.py
+py -3 tools\flash.py --sd-only
 set "result=%errorlevel%"
 pause
 exit /b %result%

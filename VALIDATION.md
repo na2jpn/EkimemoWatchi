@@ -1,3 +1,9 @@
+# 0.2.7 — 2026-12-29
+
+- ESP32-S3 app 2,718,640 bytes. Verified checksum and validation hash with esptool 4.9.0. No change to bootloader or partition table. The app0 slot spans [0x10000,0x710000); the 3,166,824-byte card pack starts at 0x380000.
+- Run python3 tests/pack.py from the project root. Linux host test using the release pack builder and C++ installer: 20 matching files retained, 15 written; rerun retained 35; alternate layout replaced 34. All files match the originals. A bit flip in the last card stops the install before any card is changed. Configuration and audio preserved. Tested combined, firmware-only and card-only command construction with mocked esptool and device query.
+- No physical Windows USB or FAT32 device test. Check the LCD for SD OK 35 / 35, a normal return to the title screen and no repeat install on power cycle.
+
 # 0.2.6 — 2026-12-29
 
 - Windows uploader r2 (same 0.2.6 firmware): Linux PTY tests passed for 35 images and simulated loss of one byte in two consecutive sessions. Received ERR TIMEOUT, reconnected twice, skipped the valid file, and finished with exact SD contents. No hardware confirmation of this fix.

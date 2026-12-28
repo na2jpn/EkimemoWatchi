@@ -122,6 +122,20 @@ class UsbSd {
     return nullptr;
   }
 public:
+  // Use the same verified SD writer with a local source (no serial framing).
+  template<class IO>
+  const char *installCard(IO &io,const char *name,uint32_t crc) {
+    if(!target(name)||!card)return "NAME";
+    if(!directory(root)||!recover())return "SD";
+    char line[96];
+    snprintf(line,sizeof line,"PUT %s 90444 %08lx",name,(unsigned long)crc);
+    auto result=put(io,line);
+    if(result)recover();
+    return result;
+  }
+  static uint32_t checksum(uint32_t old,const uint8_t *p,size_t size) {
+    return crc32(old,p,size);
+  }
   explicit UsbSd(const char *where="/sdcard/ekimemo"):root(where) {
     snprintf(temp,sizeof temp,"%s/ew26.tmp",root);
     snprintf(journal,sizeof journal,"%s/ew26.txn",root);

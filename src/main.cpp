@@ -16,8 +16,9 @@
 #include "Feedback.h"
 #include "TitleScreen.h"
 #include "CharacterCard.h"
+#include "UsbSd.h"
 
-static const char *VERSION="0.2.5";
+static const char *VERSION="0.2.6";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;
@@ -640,11 +641,50 @@ void serviceButtons() {
   if(chord)lastSingle=0;
   wasAny=any;
 }
+static eki::UsbSd sdTransfer;
+static bool usbBufferReady=false;
+struct UsbPort {
+  unsigned files=0;
+  void pump(){serviceGps();delay(1);}
+  void reply(const char *text){Serial.printf("EKISD1 %s\n",text);}
+  void progress(const char *name) {
+    lcd.fillRect(5,61,310,68,TFT_BLACK);
+    lcd.drawString(String("File ")+String(++files),12,63);
+    lcd.drawString(name,12,92);
+  }
+  bool receive(uint8_t *out,size_t n) {
+    uint32_t start=millis();
+    while(n) {
+      size_t got=Serial.read(out,n);
+      if(got){n-=got;out+=got;continue;}
+      if(eki::elapsed(millis(),start)>12000)return false;
+      pump();
+    }
+    return true;
+  }
+};
+void transferSd() {
+  UsbPort port;
+  if(!sdReady){port.reply("ERR NO_SD");return;}
+  if(!usbBufferReady){port.reply("ERR MEMORY");return;}
+  if(prefsDirty)saveSettings();
+  audio.stop();startupAudioPending=false;
+  wake();lcd.fillScreen(TFT_BLACK);lcd.setTextColor(TFT_WHITE,TFT_BLACK);
+  lcd.setFont(&fonts::efontJA_16);
+  lcd.drawString("USB  SDカード更新中",12,12);
+  lcd.drawString("電源を切らないでください",12,139);
+  bool ok=sdTransfer.session(port);
+  lcd.fillScreen(TFT_BLACK);
+  lcd.drawString(ok?"SDカード更新完了":"SDカード更新中断",12,55);
+  lcd.drawString("再起動します",12,88);
+  Serial.flush();delay(1000);ESP.restart();
+}
 void serviceSerial() {
   for(int i=0;i<128&&Serial.available();++i) {
     char c=Serial.read();
     if(c=='\n'||c=='\r') {
       serialLine.trim();
+      if(serialLine=="EKISD1") {serialLine="";transferSd();return;}
       if(serialLine=="status") Serial.printf("v=%s SD=%d stations=%u fix=%d sat=%lu baud=%lu lat=%.6f lon=%.6f volume=%u bell=%d voice=%d\n",VERSION,sdReady,unsigned(stations.size()),fix,(unsigned long)gps.satellites.value(),(unsigned long)linkGps.baud(),latitude,longitude,settings.volume,bell,voice);
       else if(serialLine=="gnss") {
         Serial.printf("GNSS %s CNO=%u HDOP=%.2f modeRequest=%u bad=%lu gaps=%lu loss=%lu\n",
@@ -674,6 +714,7 @@ void serviceSerial() {
   }
 }
 void setup() {
+  usbBufferReady=Serial.setRxBufferSize(4096)>=4096;
   Serial.begin(115200); // Never wait for a USB host.
   WiFi.mode(WIFI_OFF);
   pinMode(pins::GPS_RESET,OUTPUT_OPEN_DRAIN);digitalWrite(pins::GPS_RESET,HIGH);
@@ -691,6 +732,7 @@ void setup() {
   // 1-bit SD avoids both USB pins 19/20 and unnecessary unused data lines.
   SD_MMC.setPins(pins::SD_CLK,pins::SD_CMD,pins::SD_D0);
   sdReady=SD_MMC.begin("/sdcard",true,false,20000,5)&&SD_MMC.cardType()!=CARD_NONE;
+  if(sdReady&&!sdTransfer.recover()) Serial.println("SD recovery pending");
   loadConfig();applyBrightness();
   navigation.configureTiming(settings.mapMode,settings.mapSettleMs);
   profile.begin(prefs.getUChar("gpsProfile",255),settings.allowMode && settings.optimizeUart);

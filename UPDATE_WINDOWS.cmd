@@ -11,5 +11,7 @@ if errorlevel 1 (
   py -3 -m pip install esptool==4.9.0
   if errorlevel 1 exit /b 1
 )
-py -3 tools\flash.py --update
+py -3 tools\flash.py --update --with-sd
+set "result=%errorlevel%"
 pause
+exit /b %result%

@@ -1,3 +1,10 @@
+# 0.2.3 — 2026-12-29
+
+- ESP32-S3, Arduino 2.0.17 (qio_opi), LovyanGFX 1.2.7, vendored TinyGPSPlus. App: 2,698,272 bytes. esptool 4.9.0 verified the checksum and validation hash. Bootloader and partition layout retained from 0.2.2.
+- The preview decodes the built-in 320 × 172 RGB565 frame from the top-label-50mm artwork. All 110,080 frame bytes matched the compiled app. No SD asset is needed.
+- Host checks of the startup gate passed with silent, normal, extended and stalled audio, volume zero and millis rollover. The normal display interval is 2 s from first display; the audio timeout is 2.5 s from playback start.
+- Not flashed to hardware. Check actual panel colors, rotation, audio and transition to GPS/station display on the device.
+
 # 0.2.2 — 2026-12-25
 
 - ESP32-S3, Arduino 2.0.17 (qio_opi), LovyanGFX 1.2.7, vendored TinyGPSPlus. 2,587,120 bytes; esptool 4.9.0 checksum and validation hash valid. Host core, NMEA and feedback tests passed with UBSan.

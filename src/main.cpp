@@ -13,10 +13,11 @@
 #include "GnssLink.h"
 #include <atomic>
 #include "Feedback.h"
+#include "TitleScreen.h"
 
-static const char *VERSION="0.2.2";
+static const char *VERSION="0.2.3";
 eki::GnssStart acquisition;
-uint32_t titleStarted=0;
+uint32_t titleShown=0,titleStarted=0;
 eki::Feedback feedback;
 eki::StationClock stationClock;
 Display lcd;
@@ -597,8 +598,14 @@ void setup() {
   const uint8_t night=prefs.getUChar("nightLight",24);
   if(night==8||night==16||night==24||night==40) settings.dimmer.night=night;
   lcd.init();lcd.setRotation(settings.rotation);lcd.setTextDatum(textdatum_t::top_left);
+  // The title is a native RGB565 frame in flash, independent of SD and audio.
+  static_assert(sizeof(eki::titleScreen)==320*172*sizeof(uint16_t),"Title dimensions");
+  const bool swap=lcd.getSwapBytes();
+  lcd.setSwapBytes(true);
+  lcd.pushImage(0,0,320,172,eki::titleScreen);
+  lcd.setSwapBytes(swap);
   wake();
-  stationSign("えきめもぉっち！",VERSION,false,1);
+  titleShown=millis();
   // 1-bit SD avoids both USB pins 19/20 and unnecessary unused data lines.
   SD_MMC.setPins(pins::SD_CLK,pins::SD_CMD,pins::SD_D0);
   sdReady=SD_MMC.begin("/sdcard",true,false,20000,5)&&SD_MMC.cardType()!=CARD_NONE;
@@ -612,8 +619,7 @@ void setup() {
   voice=voiceInput.raw=voiceInput.stable=digitalRead(voiceInput.pin)==LOW;
   notice=stations.issue[0]?stations.issue:"＋と−の長押しでメニュー";
   titleStarted=millis();
-  initialising=audio.startTitle(voice);
-  if(!initialising) feedback.dirty=true;
+  audio.startTitle(voice);
   Serial.printf("EkimemoWatchi %s; %u stations; SD=%d; PSRAM=%u\n",VERSION,unsigned(stations.size()),sdReady,ESP.getPsramSize());
 }
 void loop() {
@@ -622,9 +628,8 @@ void loop() {
   // Keep collecting fixes. Do not let an early station alert cut the title short.
   // The clip ends in 100 ms of silence, longer than the I2S DMA queue.
   if(initialising) {
-    if(eki::elapsed(now,titleStarted)>=2500) audio.stop();
-    if(settings.volume==0) audio.stop();
-    if(!audio.busy()) {initialising=false;feedback.dirty=true;}
+    if(audio.busy() && (eki::elapsed(now,titleStarted)>=2500 || settings.volume==0)) audio.stop();
+    if(!audio.busy() && eki::elapsed(now,titleShown)>=2000) {initialising=false;feedback.dirty=true;}
   }
   if(!initialising && eki::elapsed(now,lastPoll)>=500) {
     lastPoll=now;updateNavigation();

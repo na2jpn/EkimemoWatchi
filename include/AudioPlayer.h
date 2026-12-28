@@ -52,6 +52,7 @@ public:
     i2s_zero_dma_buffer(PORT);ready=true;return true;
   }
   bool ok() const {return ready;}
+  bool announcing() const {return tone || bool(wave) || nextPath[0];}
   bool busy() const {return titleAt<titleLength||tone||bool(wave)||pending||nextPath[0]||keyBeep.playing();}
   // Called once after the ANN switch and saved volume have been read.
   bool startTitle(bool announce) {
@@ -59,6 +60,7 @@ public:
     stop();clock(TONE_RATE);titleAt=0;
     return true;
   }
+  void cardBeep() {if(ready && volume) keyBeep.start(true);}
   void confirmVolume() {
     if(ready && volume) keyBeep.start();
     else keyBeep.stop();

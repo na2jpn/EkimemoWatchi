@@ -1,3 +1,4 @@
+#include <utility>
 #include <Arduino.h>
 #include <Preferences.h>
 #include <TinyGPSPlus.h>
@@ -14,8 +15,9 @@
 #include <atomic>
 #include "Feedback.h"
 #include "TitleScreen.h"
+#include "CharacterCard.h"
 
-static const char *VERSION="0.2.4";
+static const char *VERSION="0.2.5";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;
@@ -43,7 +45,7 @@ uint32_t lastWake=0,lastUi=0,settingAt=0,lastPoll=0,resetAt=0;
 eki::GnssLink linkGps;
 eki::Profile profile;
 bool view60=false;
-constexpr int menuCount=11;
+constexpr int menuCount=12;
 eki::RxStats rxStats;
 std::atomic<uint32_t> fifoErrors{0},rxFull{0};
 size_t nearestNow=eki::NONE;
@@ -305,7 +307,30 @@ void signHeader(bool repaint) {
   }
 }
 
-bool preview=false;
+bool preview=false,cardDemo=false;
+constexpr uint32_t demoCode=1132530; // 江見
+eki::CharacterCard stationCard,demoCard;
+
+bool loadCard(eki::CharacterCard &card,bool second) {
+  char path[56];
+  snprintf(path,sizeof(path),"/ekimemo/cards/%lu%s.ekc",(unsigned long)card.code,second?"_2":"");
+  if(!sdReady || !SD_MMC.exists(path)) return false;
+  File f=SD_MMC.open(path,FILE_READ);
+  if(!f) return false;
+  if(!card.pixels) card.pixels=static_cast<uint16_t*>(ps_malloc(eki::CharacterCard::count*2));
+  const uint32_t rgb=bandRGB[regionOf(card.code)];
+  const bool ok=card.decode(f,lcd.color565(rgb>>16,(rgb>>8)&255,rgb&255));
+  f.close();
+  return ok;
+}
+void drawCard(const eki::CharacterCard &card) {
+  lcd.fillScreen(TFT_BLACK);
+  lcd.fillRect(3,3,314,22,TFT_WHITE);
+  const bool swap=lcd.getSwapBytes();
+  lcd.setSwapBytes(true);
+  lcd.pushImage(3,25,card.width,card.height,card.second?card.alternate:card.pixels);
+  lcd.setSwapBytes(swap);
+}
 uint32_t previewAt=0;
 void volumeGpsLine() {
   uint32_t now=millis();
@@ -377,7 +402,7 @@ void drawTitle() {
   painted=titleKey;
 }
 void renderStatus() {
-  if(preview && (menu || eki::elapsed(millis(),previewAt)>=8000)) preview=false;
+  if(preview && (menu || eki::elapsed(millis(),previewAt)>=(cardDemo?15000u:8000u))) preview=false;
   static bool waitingDrawn=false;
   bool refreshWait=!waitingDrawn;
   waitingDrawn=false;
@@ -394,9 +419,14 @@ void renderStatus() {
   // Keep the last confirmed sign through GPS loss; alerts still require a fresh fix.
   bool real=!menu && stationReady && navigation.current!=eki::NONE;
   if(preview || real) {
-    int64_t key=preview ? int64_t(-2) : int64_t(navigation.current);
+    const auto &card=preview?demoCard:stationCard;
+    const bool useCard=card.visible && (!preview || cardDemo);
+    const int64_t key=preview ? (cardDemo?(useCard?-5:-4):-2)
+                             : (int64_t(navigation.current)*3+(useCard?(card.second?2:1):0));
     if(painted!=key) {
-      if(preview) stationSign("草加","そうか",true,1);
+      if(useCard) drawCard(card);
+      else if(preview && cardDemo) stationSign("江見","えみ",true,regionOf(demoCode));
+      else if(preview) stationSign("草加","そうか",true,1);
       else {const auto &s=stations.get(navigation.current);stationSign(s.name,s.kana,false,regionOf(s.code));}
     }
     signHeader(painted!=key);
@@ -413,7 +443,7 @@ void renderStatus() {
     lcd.drawFastHLine(8,25,w-16,0x39e7);
   }
   if(menu) {
-    const char *items[]={"状態を見る","駅名標の見本","チャイムを確認","駅名音声を確認","明るさを変更","画面を回転","GPSを再起動",
+    const char *items[]={"状態を見る","駅名標の見本","チャイムを確認","駅名音声を確認","明るさを変更","画面を回転","GPSを再起動","でんこ見本：江見",
       settings.beepDuringSearch?"探索中のピッ ON":"探索中のピッ OFF",view60?"衛星 60秒時点":"衛星 現在","GPS比較モード","戻る"};
     static_assert(sizeof(items)/sizeof(*items)==menuCount,"menu size");
     lcd.drawString("＋／−で選択・同時押しで実行",8,31);
@@ -423,7 +453,7 @@ void renderStatus() {
       lcd.drawString(String("明るさ ")+period+"  "+((lcd.getBrightness()*100+127)/255)+"%",8,58);
     } else lcd.drawString(items[menuAt],8,58);
     lcd.setFont(&fonts::efontJA_16);lcd.setTextColor(TFT_WHITE,0x0841);
-    if(menuAt==8) {
+    if(menuAt==9) {
       auto s=view60?acquisition.at60:acquisition.sky.counts(millis());
       lcd.drawString(view60&&!acquisition.saved60?String("起動60秒後に記録"):satGroups(s),8,92);
       lcd.drawString(view60&&!s.available()?String("記録なし"):satLevels(s),8,112);
@@ -431,7 +461,7 @@ void renderStatus() {
       lcd.drawString("受信/可視  同時押しで切替",8,151);
       return;
     }
-    if(menuAt==9) {
+    if(menuAt==10) {
       lcd.drawString(String("現在  ")+eki::Profile::name(profile.active),8,92);
       lcd.drawString(String("次回  ")+eki::Profile::name(profile.next),8,112);
       lcd.drawString(notice=="設定保存失敗"?"設定保存失敗":"同時押しで次回設定を変更",8,132);
@@ -484,7 +514,42 @@ void renderStatus() {
     "  ERR "+gps.failedChecksum()+"  通信断 "+acquisition.gaps+(sdReady?"":"  SDなし");
   waitLine(5,h-20,stations.issue[0]?notice:diag);
 }
+// Only a new station event or a five-minute repeat starts this timer.
+// Painting a card or returning from a panel must not extend the LCD timeout.
+void serviceCard(eki::CharacterCard &card,bool demo,uint32_t now) {
+  if(!card.pending) return;
+  if(card.stage==0) {
+    // Keep the station sign up through long recordings. Allow the final
+    // 256 frames plus 6 x 128 DMA frames to drain even at 8 kHz.
+    if(audio.announcing()) {card.lastAnnouncement=now;return;}
+    if(eki::elapsed(now,card.lastAnnouncement)<160u) return;
+  }
+  if(!card.due(now)) return;
+  if(demo && !(preview && cardDemo)) {card.pending=false;return;}
+  const bool ring=card.arrival && card.stage<2;
+  if(card.stage==0) {
+    if(!loadCard(card,false)) {card.pending=false;return;}
+    card.visible=true;
+    card.stage=1;
+  } else {
+    if(card.stage==1) {
+      // Decode separately so a missing or damaged second file leaves the first intact.
+      std::swap(card.pixels,card.alternate);
+      const bool loaded=loadCard(card,true);
+      std::swap(card.pixels,card.alternate);
+      if(!loaded) {card.pending=false;return;}
+      card.stage=2;
+    }
+    card.second=!card.second;
+  }
+  card.started=millis();
+  if(!screenOn || menu || feedback.panel!=eki::Panel::None || preview!=demo) return;
+  renderStatus();
+  lastUi=millis();feedback.dirty=false;
+  if(ring && bell && settings.volume) audio.cardBeep();
+}
 void showStation(bool arrival) {
+  stationCard.begin(stations.get(navigation.current).code,millis(),arrival,sdReady);
   if(arrival) {menu=false;preview=false;feedback.dismiss();}
   // Paint the new station while a sleeping display is still dark, then
   // restore the saved brightness before the caller queues any audio.
@@ -495,7 +560,7 @@ void selectMenu() {
   switch(menuAt) {
     case 0:notice=String("通信断 ")+acquisition.gaps+"  測位ロス "+acquisition.losses+
       (audio.ok()?"  音OK":"  音NG");break;
-    case 1:preview=true;previewAt=millis();menu=false;break;
+    case 1:cardDemo=false;preview=true;previewAt=millis();menu=false;break;
     case 2:playNotice(true,false);break;
     case 3:playNotice(false,true,fix&&navigation.current!=eki::NONE?0:2100216);break;
     case 4:
@@ -504,17 +569,23 @@ void selectMenu() {
       changedSettings();break;
     case 5:settings.rotation=settings.rotation==1?3:1;lcd.setRotation(settings.rotation);changedSettings();break;
     case 6:resetGps();break;
-    case 7:settings.beepDuringSearch=!settings.beepDuringSearch;
+    case 7:
+      if(!sdReady || !SD_MMC.exists("/ekimemo/cards/1132530.ekc")) {
+        notice="江見の画像データなし";break;
+      }
+      cardDemo=preview=true;previewAt=millis();menu=false;
+      demoCard.begin(demoCode,previewAt,true,true);break;
+    case 8:settings.beepDuringSearch=!settings.beepDuringSearch;
       notice="初回測位までの音量確認音";break;
-    case 8:view60=!view60;break;
-    case 9:{
+    case 9:view60=!view60;break;
+    case 10:{
       uint8_t next=(profile.next+1)%eki::Profile::Count;
       if(prefs.putUChar("gpsProfile",next)==1) {
         profile.next=next;notice="電源を入れ直すと反映";
       } else notice="設定保存失敗";
       break;
     }
-    case 10:menu=false;break;
+    case 11:menu=false;break;
   }
   wake();
 }
@@ -653,6 +724,9 @@ void loop() {
   if(screenOn&&!menu&&!gpsResetting&&!awaitingStation()&&acquisition.firstGood!=eki::GnssStart::waiting&&
      eki::elapsed(now,lastWake)>=settings.screenMs) {lcd.setBrightness(0);screenOn=false;}
   feedback.expire(now);
+  serviceCard(stationCard,false,now);
+  serviceCard(demoCard,true,now);
+  now=millis();
   if(screenOn&&(feedback.dirty || ((!startupAudioPending || menu) && eki::elapsed(now,lastUi)>=500))) {
     lastUi=now;renderStatus();feedback.dirty=false;
   }

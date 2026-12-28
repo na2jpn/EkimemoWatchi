@@ -69,17 +69,25 @@ inline void limitOutput(int16_t *frames,size_t count) {
 // leaves headroom and keeps the existing chime / announcement in progress.
 class KeyBeep {
   float time=0;
-  bool active=false;
+  bool active=false, sparkle=false;
 public:
-  void start(){time=0;active=true;}
+  void start(bool card=false){time=0;active=true;sparkle=card;}
   void stop(){active=false;}
   bool playing() const {return active;}
   int16_t mix(int16_t sample,uint32_t rate,uint8_t volume) {
     if(!active) return sample;
-    const float env=fminf(1.f,fminf(time/.005f,(.090f-time)/.010f));
-    const float tone=scaleTone(int32_t(20000.f*sinf(7539.82237f*time)),volume);
+    const float duration=sparkle?.230f:.090f;
+    // Three rising blips; each has its own attack and release.
+    float local=time, len=duration, hz=1200.f;
+    if(sparkle) {
+      if(time<.060f) {len=.060f;hz=1050.f;}
+      else if(time<.120f) {local-=.060f;len=.060f;hz=1410.f;}
+      else {local-=.120f;len=.110f;hz=1830.f;}
+    }
+    const float env=fminf(1.f,fminf(local/.005f,(len-local)/.010f));
+    const float tone=scaleTone(int32_t(20000.f*sinf(6.28318531f*hz*local)),volume);
     time+=1.f/float(rate);
-    if(time>=.090f) active=false;
+    if(time>=duration) active=false;
     return int16_t(sample*(1.f-.75f*env)+tone*env);
   }
 };

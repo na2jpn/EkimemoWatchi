@@ -1,3 +1,10 @@
+# 0.2.5 — 2026-12-29
+
+- ESP32-S3 app 2,700,128 bytes, esptool 4.9.0 checksum and validation hash verified. Same bootloader and partition layout as 0.2.4.
+- Host simulation of the actual loop and card scheduler with stub peripherals under UBSan: audible/mute, volume overlay, missing, truncated, corrupt and mismatched data, display timeout, 5-minute repeat, 5/15/45/75 s rotation and timer rollover. A simulated 6101 ms announcement delayed the first card until playback ended plus a 160 ms drain margin.
+- Checked 31 station WAV durations in the original nationwide SD ZIP against a 600 ms chime. Longest: 宇都宮駅東口 3.105 s + 0.600 s = 3.705 s. File durations exclude hardware latency.
+- Not tested on hardware. Check LCD layout, audio, SD reads and timing in the device.
+
 # 0.2.4 — 2026-12-29
 
 - ESP32-S3, Arduino 2.0.17 (qio_opi), LovyanGFX 1.2.7, vendored TinyGPSPlus. App: 2,698,432 bytes. esptool 4.9.0 verified checksum and validation hash. The RGB565 frame and version were checked in the app; bootloader and partition layout retained.

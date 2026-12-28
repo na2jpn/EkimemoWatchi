@@ -1,3 +1,9 @@
+# 0.2.4 — 2026-12-29
+
+- ESP32-S3, Arduino 2.0.17 (qio_opi), LovyanGFX 1.2.7, vendored TinyGPSPlus. App: 2,698,432 bytes. esptool 4.9.0 verified checksum and validation hash. The RGB565 frame and version were checked in the app; bootloader and partition layout retained.
+- Host simulation with stubbed LCD, GPS and audio, using the firmware loop, display selection and navigation logic under UBSan. Both audible and muted runs held the title for four minutes without repeated image writes. Menu close and timeout, volume overlay expiry and preview expiry returned to the title. The first confirmed station replaced a temporary overlay; subsequent GPS loss retained the sign and the display timeout resumed. Station-data failure remained visible.
+- Not flashed to hardware. Check physical button input, LCD and audio timing on the device.
+
 # 0.2.3 — 2026-12-29
 
 - ESP32-S3, Arduino 2.0.17 (qio_opi), LovyanGFX 1.2.7, vendored TinyGPSPlus. App: 2,698,272 bytes. esptool 4.9.0 verified the checksum and validation hash. Bootloader and partition layout retained from 0.2.2.

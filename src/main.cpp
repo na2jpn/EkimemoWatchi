@@ -15,9 +15,9 @@
 #include "Feedback.h"
 #include "TitleScreen.h"
 
-static const char *VERSION="0.2.3";
+static const char *VERSION="0.2.4";
 eki::GnssStart acquisition;
-uint32_t titleShown=0,titleStarted=0;
+uint32_t titleStarted=0;
 eki::Feedback feedback;
 eki::StationClock stationClock;
 Display lcd;
@@ -36,7 +36,7 @@ struct Settings {
   bool allowMode=true;
   bool beepDuringSearch=false,optimizeUart=true;
 } settings;
-bool sdReady=false,stationReady=false,screenOn=true,menu=false,initialising=true;
+bool sdReady=false,stationReady=false,screenOn=true,menu=false,startupAudioPending=true;
 bool bell=false,voice=false,fix=false,prefsDirty=false,gpsResetting=false;
 uint8_t menuAt=0;
 uint32_t lastWake=0,lastUi=0,settingAt=0,lastPoll=0,resetAt=0;
@@ -362,9 +362,22 @@ String satLevels(const eki::SatView::Counts &s) {
   if(!s.available()) return "衛星一覧を受信待ち";
   return String("受信 ")+s.total+"  30以上 "+s.at30+"  40以上 "+s.at40;
 }
+// Use the first confirmed station, not playback or GPS lock, to leave the title.
+constexpr int64_t titleKey=-3;
+int64_t painted=-1;
+bool awaitingStation() {return stationReady && navigation.current==eki::NONE;}
+void drawTitle() {
+  if(painted==titleKey) return;
+  // The title is a native RGB565 frame in flash, independent of SD and audio.
+  static_assert(sizeof(eki::titleScreen)==320*172*sizeof(uint16_t),"Title dimensions");
+  const bool swap=lcd.getSwapBytes();
+  lcd.setSwapBytes(true);
+  lcd.pushImage(0,0,320,172,eki::titleScreen);
+  lcd.setSwapBytes(swap);
+  painted=titleKey;
+}
 void renderStatus() {
   if(preview && (menu || eki::elapsed(millis(),previewAt)>=8000)) preview=false;
-  static int64_t painted=-1;
   static bool waitingDrawn=false;
   bool refreshWait=!waitingDrawn;
   waitingDrawn=false;
@@ -372,6 +385,10 @@ void renderStatus() {
     if(feedback.dirty) drawFeedback();
     if(feedback.panel==eki::Panel::Volume) volumeGpsLine();
     painted=-1; // Redraw the full sign after the temporary screen.
+    return;
+  }
+  if(!menu && !preview && awaitingStation()) {
+    drawTitle();
     return;
   }
   // Keep the last confirmed sign through GPS loss; alerts still require a fresh fix.
@@ -519,7 +536,7 @@ uint32_t chordAt=0;
 void serviceButtons() {
   uint32_t now=millis();up.poll(now);down.poll(now);
   if(bellInput.poll(now)) {
-    bell=bellInput.stable;if(!bell && !initialising)audio.stop();
+    bell=bellInput.stable;if(!bell && !startupAudioPending)audio.stop();
     feedback.show(eki::Panel::Bell,now);wake();
   }
   if(voiceInput.poll(now)) {
@@ -598,14 +615,8 @@ void setup() {
   const uint8_t night=prefs.getUChar("nightLight",24);
   if(night==8||night==16||night==24||night==40) settings.dimmer.night=night;
   lcd.init();lcd.setRotation(settings.rotation);lcd.setTextDatum(textdatum_t::top_left);
-  // The title is a native RGB565 frame in flash, independent of SD and audio.
-  static_assert(sizeof(eki::titleScreen)==320*172*sizeof(uint16_t),"Title dimensions");
-  const bool swap=lcd.getSwapBytes();
-  lcd.setSwapBytes(true);
-  lcd.pushImage(0,0,320,172,eki::titleScreen);
-  lcd.setSwapBytes(swap);
+  drawTitle();
   wake();
-  titleShown=millis();
   // 1-bit SD avoids both USB pins 19/20 and unnecessary unused data lines.
   SD_MMC.setPins(pins::SD_CLK,pins::SD_CMD,pins::SD_D0);
   sdReady=SD_MMC.begin("/sdcard",true,false,20000,5)&&SD_MMC.cardType()!=CARD_NONE;
@@ -619,7 +630,7 @@ void setup() {
   voice=voiceInput.raw=voiceInput.stable=digitalRead(voiceInput.pin)==LOW;
   notice=stations.issue[0]?stations.issue:"＋と−の長押しでメニュー";
   titleStarted=millis();
-  audio.startTitle(voice);
+  startupAudioPending=audio.startTitle(voice);
   Serial.printf("EkimemoWatchi %s; %u stations; SD=%d; PSRAM=%u\n",VERSION,unsigned(stations.size()),sdReady,ESP.getPsramSize());
 }
 void loop() {
@@ -627,11 +638,11 @@ void loop() {
   uint32_t now=millis();
   // Keep collecting fixes. Do not let an early station alert cut the title short.
   // The clip ends in 100 ms of silence, longer than the I2S DMA queue.
-  if(initialising) {
+  if(startupAudioPending) {
     if(audio.busy() && (eki::elapsed(now,titleStarted)>=2500 || settings.volume==0)) audio.stop();
-    if(!audio.busy() && eki::elapsed(now,titleShown)>=2000) {initialising=false;feedback.dirty=true;}
+    if(!audio.busy()) {startupAudioPending=false;feedback.dirty=true;}
   }
-  if(!initialising && eki::elapsed(now,lastPoll)>=500) {
+  if(!startupAudioPending && eki::elapsed(now,lastPoll)>=500) {
     lastPoll=now;updateNavigation();
     // An alert may have set lastWake AFTER this loop's original timestamp.
     // Re-sample or unsigned subtraction can turn off the LCD immediately.
@@ -639,10 +650,10 @@ void loop() {
   }
   if(prefsDirty&&eki::elapsed(now,settingAt)>2000) saveSettings();
   if(menu&&eki::elapsed(now,lastWake)>30000)menu=false;
-  if(screenOn&&!menu&&!gpsResetting&&acquisition.firstGood!=eki::GnssStart::waiting&&
+  if(screenOn&&!menu&&!gpsResetting&&!awaitingStation()&&acquisition.firstGood!=eki::GnssStart::waiting&&
      eki::elapsed(now,lastWake)>=settings.screenMs) {lcd.setBrightness(0);screenOn=false;}
   feedback.expire(now);
-  if(screenOn&&(feedback.dirty || ((!initialising || menu) && eki::elapsed(now,lastUi)>=500))) {
+  if(screenOn&&(feedback.dirty || ((!startupAudioPending || menu) && eki::elapsed(now,lastUi)>=500))) {
     lastUi=now;renderStatus();feedback.dirty=false;
   }
   delay(1);

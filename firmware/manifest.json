@@ -6,7 +6,8 @@
   "psram_mb": 8,
   "station_count": 9372,
   "station_version": 20261130,
-  "hardware_tested": false,
+  "release_status": "stable",
+  "hardware_tested": true,
   "build_verified": true,
   "offsets": {
     "EkimemoWatchi_v0.2.7_full.bin": "0x0",

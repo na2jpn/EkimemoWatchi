@@ -1,4 +1,10 @@
-# 0.2.7 — 2026-12-29
+# 0.2.7 — Stable baseline — 2026-12-29
+
+**Road test (external GPS).** The tester reported that the earlier discrepancy between station notifications and 駅メモ！ check-ins was resolved on the route driven. At a supported station, entering the area triggered the character display and sound effect during normal operation. On this basis, 0.2.7 is the stable baseline for future changes.
+
+This was a qualitative field test. The earlier Bōsō result (roughly 50 discrepancies in 160 stations) was from a separate test. No station count or error rate was reported for this run, and it did not establish coverage of all 33 supported stations.
+
+## Build, transfer and device checks
 
 - ESP32-S3 app 2,718,640 bytes. Verified checksum and validation hash with esptool 4.9.0. No change to bootloader or partition table. The app0 slot spans [0x10000,0x710000); the 3,166,824-byte card pack starts at 0x380000.
 - Run python3 tests/pack.py from the project root. Linux host test using the release pack builder and C++ installer: 20 matching files retained, 15 written; rerun retained 35; alternate layout replaced 34. All files match the originals. A bit flip in the last card stops the install before any card is changed. Configuration and audio preserved. Tested combined, firmware-only and card-only command construction with mocked esptool and device query.

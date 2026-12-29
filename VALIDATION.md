@@ -156,3 +156,9 @@ To rerun GN NMEA test:
 
     g++ -std=c++17 -I tests/shim -I third_party/TinyGPSPlus/src tests/nmea.cpp third_party/TinyGPSPlus/src/TinyGPS++.cpp -o nmea-test
     ./nmea-test
+
+## 0.2.7用 北海道・東北追加カード r1（2026-12-29）
+
+- 26駅の駅コードを reference/station.csv と照合。関東35枚と同名ファイルなし。両レイアウトとも1枚90,444バイト（EKC1、314×144 RGB565）。全52ファイルを0.2.7の CharacterCard::decode で読み込み、FNV、帯の色置換、中央の白丸を確認。
+- 追加ZIPの tools/flash.py と tools/sd_update.py で生成した各2,352,504バイトのパックを、0.2.7の tests/pack.cpp の期待件数を26に変更したホスト試験に通した。CRC破損時は書き込み前に中断。新規26枚、同一パック再適用で26枚一致、破損ファイルを1枚だけ置換。既存の江見カードと設定の内容を維持。
+- USB応答とesptoolを模擬し、COM番号入力・選択肢1/2・書込先0x380000・ステージ確認失敗時の中止を確認。実機USB、実カード、今回の26駅の走行は未確認。関東版の実走結果とは区別する。

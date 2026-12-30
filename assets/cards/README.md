@@ -1,6 +1,6 @@
 # えきめもぉっち｜0.2.7対応の保存版（2026-12-30）
 
-[86人の駅コード・元絵・ファイル名・SHA-256](index.csv)｜[関東の駅割り当て](../../docs/Kanto_35.csv)｜[北海道・東北の駅割り当て](../../docs/North_26.csv)｜[新潟・長野の駅割り当て](../../docs/Niigata_Nagano_13.csv)｜[北陸の駅割り当て](../../docs/Hokuriku_12.csv)
+[109人の駅コード・元絵・ファイル名・SHA-256](index.csv)｜[関東の駅割り当て](../../docs/Kanto_35.csv)｜[北海道・東北の駅割り当て](../../docs/North_26.csv)｜[新潟・長野の駅割り当て](../../docs/Niigata_Nagano_13.csv)｜[北陸の駅割り当て](../../docs/Hokuriku_12.csv)｜[東海・山梨の駅割り当て](../../docs/Tokai_Yamanashi_23.csv)
 
 | 地域 | 採用版 | 実機用 | 制作用 |
 | --- | --- | --- | --- |
@@ -8,13 +8,15 @@
 | 北海道・東北 26駅26人 | r3 | [追加カードのUSB更新](../../downloads/EkiW_027_North_r3.zip) | [採用した原画シート7枚](north/)・[駅名大の見本](../../downloads/North_26_r3.png) |
 | 新潟・長野 13駅13人 | r1 | [追加カードのUSB更新](../../downloads/EkiW_027_Niigata_Nagano.zip) | [13人の個別原画](niigata-nagano/)・[駅名大](../../downloads/Niigata_Nagano_13_station.png)・[同サイズ](../../downloads/Niigata_Nagano_13_equal.png) |
 | 北陸 12駅12人 | r1 | [追加カードのUSB更新](../../downloads/EkiW_027_Hokuriku.zip) | [12人の個別原画](hokuriku/)・[駅名大](../../downloads/Hokuriku_12_station.png)・[同サイズ](../../downloads/Hokuriku_12_equal.png) |
+| 東海・山梨 19駅23人 | r1 | [追加カードのUSB更新](../../downloads/EkiW_027_Tokai_Yamanashi.zip) | [23人の個別原画とペア原画](tokai-yamanashi/)・[駅名大](../../downloads/Tokai_Yamanashi_23_station.png)・[同サイズ](../../downloads/Tokai_Yamanashi_23_equal.png) |
 
-## 復元方法（84駅86人）
+## 復元方法（103駅109人・108枚）
 
-- **microSDに直接コピー**：[86人一括版](../../downloads/EkiW_027_Cards86_SD.zip)を展開し、station（駅名大）またはequal（文字同寸）の一方を選びます。電源を切って取り出したSDの `/ekimemo/cards/` へ、選んだ方の `ekimemo/cards/` 内の86ファイルを追加・上書きします。音声・設定などは別です。カードの初期化や既存フォルダーの削除は不要です。
-- **USB**：上表の実機用ZIPをそれぞれ別の場所に展開します。初回は関東の UPDATE_WINDOWS.cmd を実行し本体で SD OK 35 / 35 を確認。次に北海道・東北の UPDATE_SD_WINDOWS.cmd を実行し SD OK 26 / 26 を確認します。続いて新潟・長野の UPDATE_SD_WINDOWS.cmd を実行し SD OK 13 / 13 を確認します。最後に北陸の UPDATE_SD_WINDOWS.cmd を実行し SD OK 12 / 12 を確認します。各回ともタイトルに戻るまでUSBを抜かないでください。0.2.7導入済みなら必要な地域だけ追加できます。86人一括ZIPをUSBで送ることはできません。
+- **microSDに直接コピー**：[109人一括版](../../downloads/EkiW_027_Cards109_SD.zip)を展開し、station（駅名大）またはequal（文字同寸）の一方を選びます。電源を切って取り出したSDの `/ekimemo/cards/` へ、選んだ方の `ekimemo/cards/` 内の108ファイルを追加・上書きします。音声・設定などは別です。カードの初期化や既存フォルダーの削除は不要です。
+- **USB**：上表の実機用ZIPをそれぞれ別の場所に展開します。初回は関東の UPDATE_WINDOWS.cmd を実行し本体で SD OK 35 / 35 を確認。次に北海道・東北の UPDATE_SD_WINDOWS.cmd を実行し SD OK 26 / 26 を確認します。続いて新潟・長野の UPDATE_SD_WINDOWS.cmd を実行し SD OK 13 / 13 を確認します。続いて北陸の UPDATE_SD_WINDOWS.cmd を実行し SD OK 12 / 12 を確認します。最後に東海・山梨の UPDATE_SD_WINDOWS.cmd を実行し SD OK 22 / 22 を確認します。各回ともタイトルに戻るまでUSBを抜かないでください。0.2.7導入済みなら必要な地域だけ追加できます。109人一括ZIPをUSBで送ることはできません。
 - **関東原画**：ファイル名の025は原画作成当時の版です。中の art は420×420の個別PNG、station と equal は画面見本。2種類のEKCは0.2.7同梱版と全70枚が一致します。導入時は上記の実機用を使ってください。
 - **北海道・東北原画**：index.csv の # は左上から右へ数え、次の段に進む1始まりの位置です。r1-baseのみ3列、それ以外は2列。採用したのはr1から3人、r2から11人、r3から12人。シートの旧案・別表情は使いません。実機向けの切り取りと配置はr3のEKCを基準にしてください。
-- **整合性**：ルートの SHA256SUMS.txt でZIPと原画、index.csv で展開後の各EKCを照合できます。2人目のファイル名は末尾が `_2.ekc` です。[以前の74人一括版](../../downloads/EkiW_027_Cards74_SD.zip)と[61人一括版](../../downloads/EkiW_027_Cards61_SD.zip)も保存しています。旧版の EkiW_027_North_Lite.zip と North_26.jpg はr1の記録です。
+- **東海・山梨**：こどもの国（愛知）はマツカとウシオ、阿下喜はニナとケイ。蓮台寺の2枚目は[ナギサ・ミナトのペア原画](tokai-yamanashi/9950115_蓮台寺ナギサ・ミナト.png)を使用するため、索引では2人が同じファイルとハッシュを共有します。単独に戻す場合は地域版ZIPの optional/nagisa または optional/minato の該当レイアウトから 9950115_2.ekc を上書きします。
+- **整合性**：ルートの SHA256SUMS.txt でZIPと原画、index.csv で展開後の各EKCを照合できます。2枚目のファイル名は末尾が `_2.ekc` です。[以前の86人一括版](../../downloads/EkiW_027_Cards86_SD.zip)・[74人一括版](../../downloads/EkiW_027_Cards74_SD.zip)と[61人一括版](../../downloads/EkiW_027_Cards61_SD.zip)も保存しています。旧版の EkiW_027_North_Lite.zip と North_26.jpg はr1の記録です。
 
 イラストは個人用の非公式作品です。駅データの出典・利用条件は [DATA_LICENSE.md](../../DATA_LICENSE.md) を参照してください。

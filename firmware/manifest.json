@@ -16,8 +16,8 @@
   "sha256": {
     "bootloader.bin": "2a71d69b471e20c2bac7fb469f3c6a807b3ebee780e348e5889db0da849ca363",
     "partitions.bin": "8f0d6abaa8ca27e9b8f425749232dcfedbecef47ff4b0966b44d312a52b1b48c",
-    "EkimemoWatchi_v0.2.8_full.bin": "dd0dc5dfe5dc101369676c890147fddec117d2b85ec09475e21233dfd0f113ae",
-    "EkimemoWatchi_v0.2.8_app.bin": "ef7d265beee3674def99774a987525114de8fc720d5096190c1eac63dfd33dcf"
+    "EkimemoWatchi_v0.2.8_full.bin": "193fd3992b83c0ce437be996da76119471bf372547e8b4bd13e2d52a7fcd485f",
+    "EkimemoWatchi_v0.2.8_app.bin": "3b666bd74056dd82e2eb222ae9a37e6b26ae352ef506bd4e2815606b90626b05"
   },
   "card_stage": {
     "offset": "0x380000",
@@ -29,5 +29,6 @@
   "region_count": 47,
   "card_count": 176,
   "character_count": 176,
-  "card_stations": 169
+  "card_stations": 169,
+  "revision": 2
 }

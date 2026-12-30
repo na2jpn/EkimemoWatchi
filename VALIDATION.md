@@ -1,3 +1,12 @@
+# 0.2.8 全国版（2026-12-30）｜実機・実走は未確認
+
+- 九州・沖縄r2：19人。初版の10人を差し替え、残り9人の絵と両レイアウトを維持。四国までの157枚とも一致を確認。
+- 全国：47都道府県169駅176人。駅コードと名称を reference/station.csv に照合。巽レンの2駅、蓮台寺のペアを含む索引177行。駅名大・同サイズ各176枚のEKC形式、ハッシュを照合。
+- ESP32-S3実機向けにPlatformIO 6.1.18、Espressif32 6.12.0、Arduino 2.0.17、LovyanGFX 1.2.7、同梱TinyGPSPlusでビルド。アプリ2,732,448バイト、esptool 4.9.0のチェックサムとハッシュ検証成功。ブートローダー、パーティションおよびフル版の先頭64KiBは0.2.7と同じ。
+- Linux上でcore、feedback、nmea（同梱修正版）、usb_sd.py、usb_retry.py、pack.pyに合格。配布版TinyGPSPlusではGGA前の測位品質初期化テストに失敗するため、リポジトリの修正版を使用。実際のビルド依存ファイルも確認。
+- 5組の実データでC++受信処理を検証。新規176、再適用は一致176、同サイズへ変更時は更新175・一致1。破損した組は書き込み前に拒否。音声・設定維持。模擬COMで本体＋SD、SDのみ、ファームのみ、古い応答の無視、2組目のエラーで停止を確認。
+- 次の実機確認：Windowsから更新し、途中の4回は起動音なし、最終組でSD OK 5 / 5、PCでSD OK 176 / 176、通常起動、GPS設定、江見の見本と対象駅での表示を確認する。
+
 # 0.2.7 — Stable baseline — 2026-12-29
 
 **Road test (external GPS).** The tester reported that the earlier discrepancy between station notifications and 駅メモ！ check-ins was resolved on the route driven. At a supported station, entering the area triggered the character display and sound effect during normal operation. On this basis, 0.2.7 is the stable baseline for future changes.

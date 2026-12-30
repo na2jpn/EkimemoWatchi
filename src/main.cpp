@@ -19,7 +19,7 @@
 #include "CardPack.h"
 #include <esp_ota_ops.h>
 
-static const char *VERSION="0.2.7";
+static const char *VERSION="0.2.8";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;
@@ -662,30 +662,48 @@ bool canStage(){
   return p && p->address==0x10000 && p->size==0x700000 &&
          ESP.getSketchSize()>0 && ESP.getSketchSize()<=eki::CardPack::address-p->address;
 }
+// The upper half of a nationwide pack token encodes 0xEC28, part and total.
+// The PC only advances after reading the exact token saved following SD verification.
+static uint64_t packToken=0;
+static const char *packError=nullptr;
+static bool nextPart=false;
+void reportPack() {
+  if(!canStage()){Serial.println("NO STAGE");return;}
+  Serial.printf("EKIPACK2 %08x%08x %s\n",unsigned(packToken>>32),unsigned(packToken),
+                packError?packError:(packToken?"DONE":"READY"));
+}
 void installPack() {
   if(!canStage())return;
   PackSource src{esp_ota_get_running_partition()};
   eki::CardPack pack;
-  if(!pack.pending(src,prefs.getULong64("packDone",0)))return;
+  packToken=prefs.getULong64("packDone",0);
+  if(!pack.pending(src,packToken))return;
+  packToken=pack.token;
+  const unsigned part=(packToken>>40)&255, total=(packToken>>32)&255;
+  const bool series=(packToken>>48)==0xec28 && part>=1 && part<=total && total==5;
   lcd.fillScreen(TFT_BLACK);
   lcd.setFont(&fonts::efontJA_16);
   lcd.setTextColor(TFT_WHITE,TFT_BLACK);
-  lcd.drawString("SDカード更新中　画像を確認",12,10);
+  if(series)lcd.drawString(String("SDカード更新中  ")+part+" / "+total,12,10);
+  else lcd.drawString("SDカード更新中　画像を確認",12,10);
   lcd.drawString("電源を切らないでください",12,132);
   const char *err=sdReady?pack.install(src,sdTransfer):"NO SD";
   if(!err&&prefs.putULong64("packDone",pack.token)!=sizeof(uint64_t))err="SAVE";
+  packError=err;
+  nextPart=series && !err && part<total;
   lcd.fillScreen(TFT_BLACK);
   if(err){
     lcd.drawString(String("SD ERROR: ")+err,12,28);
     lcd.drawString("SDを確認して再起動",12,76);
     Serial.printf("SD ERROR: %s at %u\n",err,unsigned(pack.pos+1));
   }else{
-    lcd.drawString(String("SD OK  ")+pack.count+" / "+pack.count,12,24);
+    if(series)lcd.drawString(String("SD OK  ")+part+" / "+total,12,24);
+    else lcd.drawString(String("SD OK  ")+pack.count+" / "+pack.count,12,24);
     lcd.drawString(String("更新 ")+pack.written+"   一致 "+pack.kept,12,65);
-    lcd.drawString("更新が完了しました",12,110);
+    lcd.drawString(nextPart?"次のデータを待っています":"更新が完了しました",12,110);
     Serial.printf("SD OK: %u verified, %u written, %u unchanged\n",pack.count,pack.written,pack.kept);
   }
-  for(uint32_t start=millis();millis()-start<(err?7000u:5000u);){serviceGps();delay(5);}
+  for(uint32_t start=millis();millis()-start<(err?7000u:nextPart?800u:5000u);){serviceGps();delay(5);}
   painted=-1;drawTitle();wake();
 }
 struct UsbPort {
@@ -731,6 +749,7 @@ void serviceSerial() {
       serialLine.trim();
       if(serialLine=="EKISD1") {serialLine="";transferSd();return;}
       if(serialLine=="stage?") Serial.println(canStage()?"EKISTAGE1 380000 710000":"NO STAGE");
+      else if(serialLine=="pack?") reportPack();
       else if(serialLine=="status") Serial.printf("v=%s SD=%d stations=%u fix=%d sat=%lu baud=%lu lat=%.6f lon=%.6f volume=%u bell=%d voice=%d\n",VERSION,sdReady,unsigned(stations.size()),fix,(unsigned long)gps.satellites.value(),(unsigned long)linkGps.baud(),latitude,longitude,settings.volume,bell,voice);
       else if(serialLine=="gnss") {
         Serial.printf("GNSS %s CNO=%u HDOP=%.2f modeRequest=%u bad=%lu gaps=%lu loss=%lu\n",
@@ -790,7 +809,7 @@ void setup() {
   voice=voiceInput.raw=voiceInput.stable=digitalRead(voiceInput.pin)==LOW;
   notice=stations.issue[0]?stations.issue:"＋と−の長押しでメニュー";
   titleStarted=millis();
-  startupAudioPending=audio.startTitle(voice);
+  startupAudioPending=!nextPart && audio.startTitle(voice);
   Serial.printf("EkimemoWatchi %s; %u stations; SD=%d; PSRAM=%u\n",VERSION,unsigned(stations.size()),sdReady,ESP.getPsramSize());
 }
 void loop() {

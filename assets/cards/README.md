@@ -1,6 +1,6 @@
-# えきめもぉっち｜0.2.7対応の保存版（2026-12-30）
+# えきめもぉっち｜0.2.8全国版・0.2.7対応の保存版（2026-12-30）
 
-[157人の駅コード・元絵・ファイル名・SHA-256](index.csv)｜[関東の駅割り当て](../../docs/Kanto_35.csv)｜[北海道・東北の駅割り当て](../../docs/North_26.csv)｜[新潟・長野の駅割り当て](../../docs/Niigata_Nagano_13.csv)｜[北陸の駅割り当て](../../docs/Hokuriku_12.csv)｜[東海・山梨の駅割り当て](../../docs/Tokai_Yamanashi_23.csv)｜[関西の駅割り当て](../../docs/Kansai_24.csv)｜[中国地方の駅割り当て](../../docs/Chugoku_14.csv)｜[四国の駅割り当て](../../docs/Shikoku_10.csv)
+[176人の駅コード・元絵・ファイル名・SHA-256](index.csv)｜[関東の駅割り当て](../../docs/Kanto_35.csv)｜[北海道・東北の駅割り当て](../../docs/North_26.csv)｜[新潟・長野の駅割り当て](../../docs/Niigata_Nagano_13.csv)｜[北陸の駅割り当て](../../docs/Hokuriku_12.csv)｜[東海・山梨の駅割り当て](../../docs/Tokai_Yamanashi_23.csv)｜[関西の駅割り当て](../../docs/Kansai_24.csv)｜[中国地方の駅割り当て](../../docs/Chugoku_14.csv)｜[四国の駅割り当て](../../docs/Shikoku_10.csv)｜[九州・沖縄](../../docs/Kyushu_Okinawa_19.csv)
 
 | 地域 | 採用版 | 実機用 | 制作用 |
 | --- | --- | --- | --- |
@@ -12,17 +12,19 @@
 | 関西 25駅24人 | r1 | [追加カードのUSB更新](../../downloads/EkiW_027_Kansai.zip) | [表情違いを含む25枚の原画](kansai/)・[駅名大](../../downloads/Kansai_24_station.png)・[同サイズ](../../downloads/Kansai_24_equal.png) |
 | 中国地方 13駅14人 | r2 | [追加カードのUSB更新](../../downloads/EkiW_027_Chugoku_r2.zip) | [14人の個別原画](chugoku/)・[駅名大](../../downloads/Chugoku_14_r2_station.png)・[同サイズ](../../downloads/Chugoku_14_r2_equal.png) |
 | 四国 9駅10人 | r2 | [追加カードのUSB更新](../../downloads/EkiW_027_Shikoku_r2.zip) | [10人の個別原画](shikoku/)・[駅名大](../../downloads/Shikoku_10_r2_station.png)・[同サイズ](../../downloads/Shikoku_10_r2_equal.png) |
+| 九州・沖縄 19駅19人 | r2 | [追加カードのUSB更新](../../downloads/EkiW_027_Kyushu_Okinawa_r2.zip) | [個別原画](kyushu-okinawa/)・[駅名大](../../downloads/Kyushu_Okinawa_19_r2_station.png)・[同サイズ](../../downloads/Kyushu_Okinawa_19_r2_equal.png) |
 
-## 復元方法（150駅157人・157枚）
+## 復元方法（169駅176人・176枚）
 
-- **microSDに直接コピー**：[157人一括版](../../downloads/EkiW_027_Cards157_SD.zip)を展開し、station（駅名大）またはequal（文字同寸）の一方を選びます。電源を切って取り出したSDの `/ekimemo/cards/` へ、選んだ方の `ekimemo/cards/` 内の157ファイルを追加・上書きします。音声・設定などは別です。カードの初期化や既存フォルダーの削除は不要です。
-- **USB**：上表の実機用ZIPをそれぞれ別の場所に展開します。初回は関東の UPDATE_WINDOWS.cmd を実行し本体で SD OK 35 / 35 を確認。次に北海道・東北の UPDATE_SD_WINDOWS.cmd を実行し SD OK 26 / 26 を確認します。続いて新潟・長野の UPDATE_SD_WINDOWS.cmd を実行し SD OK 13 / 13 を確認します。続いて北陸の UPDATE_SD_WINDOWS.cmd を実行し SD OK 12 / 12 を確認します。続いて東海・山梨の UPDATE_SD_WINDOWS.cmd を実行し SD OK 22 / 22 を確認します。続いて関西の UPDATE_SD_WINDOWS.cmd を実行し SD OK 25 / 25 を確認します。続いて中国地方r2の UPDATE_SD_WINDOWS.cmd を実行し SD OK 14 / 14 を確認します。最後に四国r2の UPDATE_SD_WINDOWS.cmd を実行し SD OK 10 / 10 を確認します。各回ともタイトルに戻るまでUSBを抜かないでください。0.2.7導入済みなら必要な地域だけ追加できます。157人一括ZIPをUSBで送ることはできません。
+- **microSDに直接コピー**：[176人一括版](../../downloads/EkiW_028_Cards176_SD.zip)を展開し、station（駅名大）またはequal（文字同寸）の一方を選びます。電源を切って取り出したSDの `/ekimemo/cards/` へ、選んだ方の `ekimemo/cards/` 内の176ファイルを追加・上書きします。音声・設定などは別です。カードの初期化や既存フォルダーの削除は不要です。
+- **USB**：[全国版0.2.8](../../downloads/EkiW_028_Update.zip)の UPDATE_WINDOWS.cmd で一括更新。0.2.7のまま特定地域だけ追加したい場合は上表の地域別ZIPを使用します。
+- **九州・沖縄**：博多にみつる、首里にいちほ、阿蘇白川にあそ。大分のおとはと那覇空港のれいるは仮設定です。
 - **関東原画**：ファイル名の025は原画作成当時の版です。中の art は420×420の個別PNG、station と equal は画面見本。2種類のEKCは0.2.7同梱版と全70枚が一致します。導入時は上記の実機用を使ってください。
 - **北海道・東北原画**：index.csv の # は左上から右へ数え、次の段に進む1始まりの位置です。r1-baseのみ3列、それ以外は2列。採用したのはr1から3人、r2から11人、r3から12人。シートの旧案・別表情は使いません。実機向けの切り取りと配置はr3のEKCを基準にしてください。
 - **東海・山梨**：こどもの国（愛知）はマツカとウシオ、阿下喜はニナとケイ。蓮台寺の2枚目は[ナギサ・ミナトのペア原画](tokai-yamanashi/9950115_蓮台寺ナギサ・ミナト.png)を使用するため、索引では2人が同じファイルとハッシュを共有します。単独に戻す場合は地域版ZIPの optional/nagisa または optional/minato の該当レイアウトから 9950115_2.ekc を上書きします。
 - **関西**：巽レンは北巽（笑顔）と南巽（ウインク）の2枚。駅ごとに索引を分け、人数は1人と数えます。木屋はかりは向日町、花形ひかるは我孫子道に仮設定しています。
 - **中国地方**：初版からシャルロッテ、みづほ、つむぎ、ほたる、ちづ、みこと、ひめ、せとらの8人を描き直したr2。美談はみこと（9970207.ekc）、くに（9970207_2.ekc）の順です。江波・観音町は広島県、山口は山口県。備後ひばりは備後西城に仮設定しています。
 - **四国**：新居浜はいずな（1180631.ekc）→ ありす（1180631_2.ekc）。いさな（EC02）はJR高知駅（1180134.ekc）で表示し、高知駅前では表示しません。朝倉あさみはとさでん交通の朝倉（9981820.ekc）です。
-- **整合性**：ルートの SHA256SUMS.txt でZIPと原画、index.csv で展開後の各EKCを照合できます。2枚目のファイル名は末尾が `_2.ekc` です。[以前の147人一括版](../../downloads/EkiW_027_Cards147_SD.zip)・[133人一括版](../../downloads/EkiW_027_Cards133_SD.zip)・[109人一括版](../../downloads/EkiW_027_Cards109_SD.zip)・[86人一括版](../../downloads/EkiW_027_Cards86_SD.zip)・[74人一括版](../../downloads/EkiW_027_Cards74_SD.zip)と[61人一括版](../../downloads/EkiW_027_Cards61_SD.zip)も保存しています。旧版の EkiW_027_North_Lite.zip と North_26.jpg はr1の記録です。
+- **整合性**：ルートの SHA256SUMS.txt でZIPと原画、index.csv で展開後の各EKCを照合できます。2枚目のファイル名は末尾が `_2.ekc` です。[以前の157人一括版](../../downloads/EkiW_027_Cards157_SD.zip)・[147人一括版](../../downloads/EkiW_027_Cards147_SD.zip)・[133人一括版](../../downloads/EkiW_027_Cards133_SD.zip)・[109人一括版](../../downloads/EkiW_027_Cards109_SD.zip)・[86人一括版](../../downloads/EkiW_027_Cards86_SD.zip)・[74人一括版](../../downloads/EkiW_027_Cards74_SD.zip)と[61人一括版](../../downloads/EkiW_027_Cards61_SD.zip)も保存しています。旧版の EkiW_027_North_Lite.zip と North_26.jpg はr1の記録です。
 
 イラストは個人用の非公式作品です。駅データの出典・利用条件は [DATA_LICENSE.md](../../DATA_LICENSE.md) を参照してください。

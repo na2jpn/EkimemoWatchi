@@ -4,7 +4,7 @@
   https://github.com/lovyan03/LovyanGFX/tree/1.2.7
   Notices: reference/LovyanGFX-license.txt. Japanese efont: reference/efont-COPYRIGHT.txt.
 - TinyGPSPlus 1.1.0, copyright 2008-2024 Mikal Hart and contributors. LGPL 2.1 or later.
-  Source included unchanged in third_party/TinyGPSPlus/src.
+  Source in third_party/TinyGPSPlus/src; initializes pending quality and mode before first GGA/RMC.
   https://github.com/mikalhart/TinyGPSPlus
 - Arduino-ESP32 2.0.17, Espressif Systems and Arduino contributors. LGPL 2.1 or later
   for the Arduino core; individual files may use other permissive licenses.

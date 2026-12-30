@@ -14,7 +14,7 @@ struct Source {
   void pump(){}
   void progress(unsigned i,unsigned count,const char *name){
     ++progressCount;
-    assert(i==progressCount&&count==35&&!strncmp(name,"cards/",6));
+    assert(i==progressCount&&i<=count&&!strncmp(name,"cards/",6));
   }
 };
 int main(int argc,char** argv) {
@@ -32,6 +32,6 @@ int main(int argc,char** argv) {
   src.bytes.back()^=1;
   error=pack.install(src,sd);
   if(error)fprintf(stderr,"%s\n",error);
-  assert(!error&&src.progressCount==35);
+  assert(!error&&src.progressCount==pack.count);
   printf("%u %u\n",pack.written,pack.kept);
 }

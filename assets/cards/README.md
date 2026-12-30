@@ -1,18 +1,19 @@
 # えきめもぉっち｜0.2.7対応の保存版（2026-12-30）
 
-[61人の駅コード・元絵・ファイル名・SHA-256](index.csv)｜[関東の駅割り当て](../../docs/Kanto_35.csv)｜[北海道・東北の駅割り当て](../../docs/North_26.csv)
+[74人の駅コード・元絵・ファイル名・SHA-256](index.csv)｜[関東の駅割り当て](../../docs/Kanto_35.csv)｜[北海道・東北の駅割り当て](../../docs/North_26.csv)｜[新潟・長野の駅割り当て](../../docs/Niigata_Nagano_13.csv)
 
 | 地域 | 採用版 | 実機用 | 制作用 |
 | --- | --- | --- | --- |
 | 関東 33駅35人 | r4 | [本体＋関東のUSB更新](../../downloads/EkiW_027_Update.zip) | [35人の個別原画・表示見本・音声時間表・EKC](kanto/EkiW_025_Kanto35_r4.zip) |
 | 北海道・東北 26駅26人 | r3 | [追加カードのUSB更新](../../downloads/EkiW_027_North_r3.zip) | [採用した原画シート7枚](north/)・[駅名大の見本](../../downloads/North_26_r3.png) |
+| 新潟・長野 13駅13人 | r1 | [追加カードのUSB更新](../../downloads/EkiW_027_Niigata_Nagano.zip) | [13人の個別原画](niigata-nagano/)・[駅名大](../../downloads/Niigata_Nagano_13_station.png)・[同サイズ](../../downloads/Niigata_Nagano_13_equal.png) |
 
-## 復元方法
+## 復元方法（72駅74人）
 
-- **microSDに直接コピー**：[61人一括版](../../downloads/EkiW_027_Cards61_SD.zip)を展開し、station（駅名大）またはequal（文字同寸）の一方を選びます。電源を切って取り出したSDの `/ekimemo/cards/` へ、選んだ方の `ekimemo/cards/` 内の61ファイルを追加・上書きします。音声・設定などは別です。カードの初期化や既存フォルダーの削除は不要です。
-- **USB**：上表の実機用ZIPをそれぞれ別の場所に展開します。初回は関東の UPDATE_WINDOWS.cmd を実行し本体で SD OK 35 / 35 を確認。次に北海道・東北の UPDATE_SD_WINDOWS.cmd を実行し SD OK 26 / 26 を確認します。各回ともタイトルに戻るまでUSBを抜かないでください。関東が導入済みなら後者だけで十分です。61人一括ZIPをUSBで送ることはできません。
+- **microSDに直接コピー**：[74人一括版](../../downloads/EkiW_027_Cards74_SD.zip)を展開し、station（駅名大）またはequal（文字同寸）の一方を選びます。電源を切って取り出したSDの `/ekimemo/cards/` へ、選んだ方の `ekimemo/cards/` 内の74ファイルを追加・上書きします。音声・設定などは別です。カードの初期化や既存フォルダーの削除は不要です。
+- **USB**：上表の実機用ZIPをそれぞれ別の場所に展開します。初回は関東の UPDATE_WINDOWS.cmd を実行し本体で SD OK 35 / 35 を確認。次に北海道・東北の UPDATE_SD_WINDOWS.cmd を実行し SD OK 26 / 26 を確認します。最後に新潟・長野の UPDATE_SD_WINDOWS.cmd を実行し SD OK 13 / 13 を確認します。各回ともタイトルに戻るまでUSBを抜かないでください。0.2.7導入済みなら必要な地域だけ追加できます。74人一括ZIPをUSBで送ることはできません。
 - **関東原画**：ファイル名の025は原画作成当時の版です。中の art は420×420の個別PNG、station と equal は画面見本。2種類のEKCは0.2.7同梱版と全70枚が一致します。導入時は上記の実機用を使ってください。
 - **北海道・東北原画**：index.csv の # は左上から右へ数え、次の段に進む1始まりの位置です。r1-baseのみ3列、それ以外は2列。採用したのはr1から3人、r2から11人、r3から12人。シートの旧案・別表情は使いません。実機向けの切り取りと配置はr3のEKCを基準にしてください。
-- **整合性**：ルートの SHA256SUMS.txt でZIPと原画、index.csv で展開後の各EKCを照合できます。2人目のファイル名は末尾が `_2.ekc` です。旧版の EkiW_027_North_Lite.zip と North_26.jpg はr1の記録です。
+- **整合性**：ルートの SHA256SUMS.txt でZIPと原画、index.csv で展開後の各EKCを照合できます。2人目のファイル名は末尾が `_2.ekc` です。[以前の61人一括版](../../downloads/EkiW_027_Cards61_SD.zip)も保存しています。旧版の EkiW_027_North_Lite.zip と North_26.jpg はr1の記録です。
 
 イラストは個人用の非公式作品です。駅データの出典・利用条件は [DATA_LICENSE.md](../../DATA_LICENSE.md) を参照してください。

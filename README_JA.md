@@ -4,7 +4,7 @@ Waveshare ESP32-S3-LCD-1.47Bと今回の43×43mm基板向けの駅名標表示�
 外付けGPSを使った実走試験では、走行区間で以前の駅境界のずれが解消し、対象駅でのでんこ表示と効果音を確認しました。
 書き込み前にモジュールの取り付け方向と電源の極性を確認してください。
 
-北海道・東北26人分は[追加用ZIP r3](downloads/EkiW_027_North_r3.zip)を使います。[関東r4と合わせた61人の原画・SD復元手順](assets/cards/README.md)も保存しています。関東版の更新とは別に実行します。
+北海道・東北26人分は[追加用ZIP r3](downloads/EkiW_027_North_r3.zip)を使います。新潟・長野13人分は[新潟・長野版](downloads/EkiW_027_Niigata_Nagano.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 13 / 13 とタイトルへの復帰を確認します。[関東r4と合わせた74人の原画・SD復元手順](assets/cards/README.md)も保存しています。関東版の更新とは別に実行します。
 
 ## 0.2.7への更新（USBで本体＋関東35人の画像）
 

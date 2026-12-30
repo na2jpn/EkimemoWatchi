@@ -18,9 +18,15 @@ ESP32-S3とGPSで全国9,372駅から最寄り駅を判定し、駅名標風の�
 
 ## キャラ画像の保存版（0.2.7用・2026-12-30）
 
-[関東r4・北海道東北r3の原画と復元手順](assets/cards/README.md) ・ [61人の対応表](assets/cards/index.csv) ・ [全61人一括ZIP（SD直接コピー専用）](downloads/EkiW_027_Cards61_SD.zip)
+[関東r4・北海道東北r3・新潟長野の原画と復元手順](assets/cards/README.md) ・ [74人の対応表](assets/cards/index.csv) ・ [全74人一括ZIP（SD直接コピー専用）](downloads/EkiW_027_Cards74_SD.zip)
 
-USB更新は従来どおり、[関東35人と本体](downloads/EkiW_027_Update.zip) → 北海道・東北26人の順で実行してください。
+USB更新は従来どおり、[関東35人と本体](downloads/EkiW_027_Update.zip) → 北海道・東北26人 → 新潟・長野13人の順です。0.2.7導入済みなら、必要な地域だけ追加できます。
+
+### 新潟・長野の追加カード（13駅13人）
+
+[USB追加用ZIP・個別原画入り](downloads/EkiW_027_Niigata_Nagano.zip) ・ [駅名大](downloads/Niigata_Nagano_13_station.png) ・ [同サイズ](downloads/Niigata_Nagano_13_equal.png) ・ [駅とキャラの対応表](docs/Niigata_Nagano_13.csv)
+
+新潟7人と長野6人を加え、合計**72駅74人**。別フォルダーに展開し、外部電源を外してUSB接続後、`UPDATE_SD_WINDOWS.cmd` を実行。駅名大はEnter、同サイズは2を選びます。本体で **SD OK 13 / 13** を確認し、タイトルに戻るまで待ってください。既存の61枚とファームはそのままです。
 
 ### 北海道・東北の追加カード r3
 
@@ -85,6 +91,7 @@ USB更新は従来どおり、[関東35人と本体](downloads/EkiW_027_Update.z
 
 | バージョン | 日付 | 主な変更 |
 | --- | --- | --- |
+| 0.2.7 新潟・長野 | 2026-12-30 | 13人の承認版原画・カード・USB更新ZIPを追加。SD復元用ZIPと索引を72駅74人に拡張。 |
 | 0.2.7 追加データ r3 | 2026-12-30 | 北海道・東北の12人を追加修正。関東r4を含む61人の原画・SD復元用データを保存。 |
 | 0.2.7 追加データ r2 | 2026-12-30 | 北海道・東北の11人を描き直し。 |
 | 0.2.7 追加データ r1 | 2026-12-29 | 北海道・東北26駅の画像を追加。ファーム変更なし。 |

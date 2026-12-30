@@ -6,7 +6,9 @@ Waveshare ESP32-S3-LCD-1.47Bと今回の43×43mm基板向けの駅名標表示�
 
 北海道・東北26人分は[追加用ZIP r3](downloads/EkiW_027_North_r3.zip)を使います。新潟・長野13人分は[新潟・長野版](downloads/EkiW_027_Niigata_Nagano.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 13 / 13 とタイトルへの復帰を確認します。富山・石川・福井の12人は[北陸版](downloads/EkiW_027_Hokuriku.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 12 / 12 とタイトルへの復帰を確認します。東海・山梨の23人は[東海・山梨版](downloads/EkiW_027_Tokai_Yamanashi.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 22 / 22 とタイトルへの復帰を確認します。蓮台寺の2枚目はペアです。
 
-関西の24人は[関西版](downloads/EkiW_027_Kansai.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 25 / 25 とタイトルへの復帰を確認します。巽レンは北巽・南巽で表情が違うため、合計25枚です。[全133人の原画・SD復元手順](assets/cards/README.md)も保存しています。関東版の更新とは別に実行します。
+関西の24人は[関西版](downloads/EkiW_027_Kansai.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 25 / 25 とタイトルへの復帰を確認します。巽レンは北巽・南巽で表情が違うため、合計25枚です。
+
+中国地方の14人は[中国地方版 r2](downloads/EkiW_027_Chugoku_r2.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 14 / 14 とタイトルへの復帰を確認します。初版からの更新も同じ手順です。[全147人の原画・SD復元手順](assets/cards/README.md)も保存しています。関東版の更新とは別に実行します。
 
 ## 0.2.7への更新（USBで本体＋関東35人の画像）
 

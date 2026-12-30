@@ -8,7 +8,9 @@ Waveshare ESP32-S3-LCD-1.47Bと今回の43×43mm基板向けの駅名標表示�
 
 関西の24人は[関西版](downloads/EkiW_027_Kansai.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 25 / 25 とタイトルへの復帰を確認します。巽レンは北巽・南巽で表情が違うため、合計25枚です。
 
-中国地方の14人は[中国地方版 r2](downloads/EkiW_027_Chugoku_r2.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 14 / 14 とタイトルへの復帰を確認します。初版からの更新も同じ手順です。[全147人の原画・SD復元手順](assets/cards/README.md)も保存しています。関東版の更新とは別に実行します。
+中国地方の14人は[中国地方版 r2](downloads/EkiW_027_Chugoku_r2.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 14 / 14 とタイトルへの復帰を確認します。初版からの更新も同じ手順です。
+
+四国の10人は[四国版 r2](downloads/EkiW_027_Shikoku_r2.zip)の `UPDATE_SD_WINDOWS.cmd` で追加し、SD OK 10 / 10 とタイトルへの復帰を確認します。初版と同じ文字サイズなら、JR高知駅のいさなだけを追加します。[全157人の原画・SD復元手順](assets/cards/README.md)も保存しています。関東版の更新とは別に実行します。
 
 ## 0.2.7への更新（USBで本体＋関東35人の画像）
 

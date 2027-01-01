@@ -16,9 +16,9 @@ import sd_update
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 START, END = 0x380000, 0x710000
-ARCHIVE = ROOT/'downloads/EkiW_030_Cards187_SD.zip'
-ARCHIVE_HASH = 'aaee5105c77a5cad68922ba1b002e5dcb087ba61b3d2c8b6d0fb66e15ffbebe4'
-COUNT, BATCH = 187, 38
+ARCHIVE = ROOT/'downloads/EkiW_031_Cards188_SD.zip'
+ARCHIVE_HASH = 'a3f8c7019447bb5bc624bc41020fc3701280f906f7ec08258de713576548ed02'
+COUNT, BATCH = 188, 38
 PARTS = (COUNT+BATCH-1)//BATCH
 
 
@@ -30,7 +30,7 @@ def packs(layout):
     with zipfile.ZipFile(ARCHIVE) as z:
         keys = sorted(k[len(prefix):] for k in z.namelist() if k.startswith(prefix))
         if len(keys) != COUNT or len(set(keys)) != COUNT:
-            raise ValueError('Expected 187 unique image files')
+            raise ValueError('Expected 188 unique image files')
         result = []
         for part, start in enumerate(range(0, COUNT, BATCH), 1):
             token = (0xec28 << 48) | (part << 40) | (PARTS << 32) | secrets.randbits(32)
@@ -140,7 +140,7 @@ def main():
                 print('SD verified %d / %d' % (min(part*BATCH,COUNT), COUNT), flush=True)
                 flash.clear()  # only the first write contains the app
     if layout:
-        print('SD OK 187 / 187. Update complete.')
+        print('SD OK 188 / 188. Update complete.')
     else:
         print('Firmware OK. SD update skipped.')
     return 0

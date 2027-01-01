@@ -1,6 +1,18 @@
-# えきめもぉっち 0.3.0｜ESP32-S3-LCD-1.47B・43×43mm基板用
+# えきめもぉっち 0.3.1｜ESP32-S3-LCD-1.47B・43×43mm基板用
 
-## 0.3.0 全国版（2027-01-01）
+## 0.3.1 全国版（2027-01-01）
+
+[Windows更新用ZIP](downloads/EkiW_031_Update.zip) ・ [SD直接コピー用ZIP](downloads/EkiW_031_Cards188_SD.zip) ・ [更新手順](README_031_JA.md)
+
+**47都道府県・179駅・188人・188枚**。明知鉄道の極楽駅（岐阜県恵那市）に **No.171 極楽ゆずき** を追加。名字に合わせた本機独自の割り当てです。初回測位待ちの「のぞみ」は本体内蔵で、カード枚数には含みません。
+
+0.2.8～0.3.0から直接更新できます。ZIPを展開し **UPDATE_WINDOWS.cmd → COM番号 → Enter（駅名大）または2（同サイズ）**。PCに `SD OK 188 / 188. Update complete.` と出るまでUSBを抜かないでください。＋と−を同時に約1秒長押しするとメニューで0.3.1を確認できます。
+
+![極楽ゆずきの駅名大と同サイズ](downloads/EkiW_031_Yuzuki.png)
+
+[全国対応表](assets/cards/index.csv) ・ [追加分](downloads/EkiW_031_additions.csv) ・ [透過原画](assets/cards/additions031/)
+
+## 旧版 0.3.0 全国版（2027-01-01）
 
 [Windows更新ZIP](downloads/EkiW_030_Update.zip) ・ [全国187枚のSDデータ](downloads/EkiW_030_Cards187_SD.zip) ・ [詳しい手順](README_030_JA.md)
 

@@ -1,9 +1,10 @@
-# えきめもぉっち｜0.3.0 全国版と地域別原画（2027-01-01）
+# えきめもぉっち｜0.3.1 全国版と地域別原画（2027-01-01）
 
-[187人の駅コード・元絵・ファイル名・SHA-256](index.csv)｜[関東の駅割り当て](../../docs/Kanto_35.csv)｜[北海道・東北の駅割り当て](../../docs/North_26.csv)｜[新潟・長野の駅割り当て](../../docs/Niigata_Nagano_13.csv)｜[北陸の駅割り当て](../../docs/Hokuriku_12.csv)｜[東海・山梨の駅割り当て](../../docs/Tokai_Yamanashi_23.csv)｜[関西の駅割り当て](../../docs/Kansai_24.csv)｜[中国地方の駅割り当て](../../docs/Chugoku_14.csv)｜[四国の駅割り当て](../../docs/Shikoku_10.csv)｜[九州・沖縄](../../docs/Kyushu_Okinawa_19.csv)
+[188人の駅コード・元絵・ファイル名・SHA-256](index.csv)｜[関東の駅割り当て](../../docs/Kanto_35.csv)｜[北海道・東北の駅割り当て](../../docs/North_26.csv)｜[新潟・長野の駅割り当て](../../docs/Niigata_Nagano_13.csv)｜[北陸の駅割り当て](../../docs/Hokuriku_12.csv)｜[東海・山梨の駅割り当て](../../docs/Tokai_Yamanashi_23.csv)｜[関西の駅割り当て](../../docs/Kansai_24.csv)｜[中国地方の駅割り当て](../../docs/Chugoku_14.csv)｜[四国の駅割り当て](../../docs/Shikoku_10.csv)｜[九州・沖縄](../../docs/Kyushu_Okinawa_19.csv)
 
 | 地域 | 採用版 | 実機用 | 制作用 |
 | --- | --- | --- | --- |
+| 0.3.1追加分 極楽駅（岐阜） | No.171 極楽ゆずき | [本体＋全国188枚](../../downloads/EkiW_031_Update.zip) | [透過原画](additions031/)・[割り当て](../../downloads/EkiW_031_additions.csv)・[表示見本](../../downloads/EkiW_031_Yuzuki.png) |
 | 0.3.0追加分 10駅11人（東京は既存駅） | r4 | [本体＋全国187枚](../../downloads/EkiW_030_Update.zip) | [透過原画](additions030/)・[割り当て](../../downloads/EkiW_030_additions.csv)・[駅名大](../../downloads/EkiW_030_station.png)・[同サイズ](../../downloads/EkiW_030_equal.png) |
 | 関東 33駅35人 | r4 | [本体＋関東のUSB更新](../../downloads/EkiW_027_Update.zip) | [35人の個別原画・表示見本・音声時間表・EKC](kanto/EkiW_025_Kanto35_r4.zip) |
 | 北海道・東北 26駅26人 | r3 | [追加カードのUSB更新](../../downloads/EkiW_027_North_r3.zip) | [採用した原画シート7枚](north/)・[駅名大の見本](../../downloads/North_26_r3.png) |
@@ -15,10 +16,10 @@
 | 四国 9駅10人 | r2 | [追加カードのUSB更新](../../downloads/EkiW_027_Shikoku_r2.zip) | [10人の個別原画](shikoku/)・[駅名大](../../downloads/Shikoku_10_r2_station.png)・[同サイズ](../../downloads/Shikoku_10_r2_equal.png) |
 | 九州・沖縄 19駅19人 | r2 | [追加カードのUSB更新](../../downloads/EkiW_027_Kyushu_Okinawa_r2.zip) | [個別原画](kyushu-okinawa/)・[駅名大](../../downloads/Kyushu_Okinawa_19_r2_station.png)・[同サイズ](../../downloads/Kyushu_Okinawa_19_r2_equal.png) |
 
-## 復元方法（178駅187人・187枚）
+## 復元方法（179駅188人・188枚）
 
-- **microSDに直接コピー**：[187人一括版](../../downloads/EkiW_030_Cards187_SD.zip)を展開し、station（駅名大）またはequal（文字同寸）の一方を選びます。電源を切って取り出したSDの `/ekimemo/cards/` へ、選んだ方の `ekimemo/cards/` 内の187ファイルを追加・上書きします。音声・設定などは別です。カードの初期化や既存フォルダーの削除は不要です。
-- **USB**：[全国版0.3.0](../../downloads/EkiW_030_Update.zip)の UPDATE_WINDOWS.cmd で一括更新。0.2.7のまま特定地域だけ追加したい場合は上表の地域別ZIPを使用します。
+- **microSDに直接コピー**：[188人一括版](../../downloads/EkiW_031_Cards188_SD.zip)を展開し、station（駅名大）またはequal（文字同寸）の一方を選びます。電源を切って取り出したSDの `/ekimemo/cards/` へ、選んだ方の `ekimemo/cards/` 内の188ファイルを追加・上書きします。音声・設定などは別です。カードの初期化や既存フォルダーの削除は不要です。
+- **USB**：[全国版0.3.1](../../downloads/EkiW_031_Update.zip)の UPDATE_WINDOWS.cmd で一括更新。0.2.7のまま特定地域だけ追加したい場合は上表の地域別ZIPを使用します。
 - **九州・沖縄**：博多にみつる、首里にいちほ、阿蘇白川にあそ。大分のおとはと那覇空港のれいるは仮設定です。
 - **関東原画**：ファイル名の025は原画作成当時の版です。中の art は420×420の個別PNG、station と equal は画面見本。2種類のEKCは0.2.7同梱版と全70枚が一致します。導入時は上記の実機用を使ってください。
 - **北海道・東北原画**：index.csv の # は左上から右へ数え、次の段に進む1始まりの位置です。r1-baseのみ3列、それ以外は2列。採用したのはr1から3人、r2から11人、r3から12人。シートの旧案・別表情は使いません。実機向けの切り取りと配置はr3のEKCを基準にしてください。

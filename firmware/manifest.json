@@ -1,6 +1,6 @@
 {
   "name": "EkimemoWatchi",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "target": "ESP32-S3-LCD-1.47B",
   "flash_mb": 16,
   "psram_mb": 8,
@@ -10,14 +10,14 @@
   "hardware_tested": false,
   "build_verified": true,
   "offsets": {
-    "EkimemoWatchi_v0.3.0_app.bin": "0x10000",
-    "EkimemoWatchi_v0.3.0_full.bin": "0x0"
+    "EkimemoWatchi_v0.3.1_app.bin": "0x10000",
+    "EkimemoWatchi_v0.3.1_full.bin": "0x0"
   },
   "sha256": {
     "bootloader.bin": "2a71d69b471e20c2bac7fb469f3c6a807b3ebee780e348e5889db0da849ca363",
     "partitions.bin": "8f0d6abaa8ca27e9b8f425749232dcfedbecef47ff4b0966b44d312a52b1b48c",
-    "EkimemoWatchi_v0.3.0_app.bin": "2205b00e8ff5d76a859a49d50b791b9853ecc9e656f6d9dae94f81250769825e",
-    "EkimemoWatchi_v0.3.0_full.bin": "002e258b3ec0a9bf4146e0479df315b5e1d4b673d399130830b044fb0749c9cc"
+    "EkimemoWatchi_v0.3.1_app.bin": "303b09b93f3c780d7d0c431d51174f1f7b3989718deeb4ae8ef3ac03cd117a27",
+    "EkimemoWatchi_v0.3.1_full.bin": "a467aa2bb541b6215e0797f59c9e9616d5b109da8dcd25467043db2b7d077d26"
   },
   "card_stage": {
     "offset": "0x380000",
@@ -27,8 +27,8 @@
     "verify": "EKIPACK2"
   },
   "region_count": 47,
-  "card_count": 187,
-  "character_count": 187,
-  "card_stations": 178,
+  "card_count": 188,
+  "character_count": 188,
+  "card_stations": 179,
   "embedded_wait_screen": "No.0 のぞみ"
 }

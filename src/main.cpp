@@ -20,7 +20,7 @@
 #include "CardPack.h"
 #include <esp_ota_ops.h>
 
-static const char *VERSION="0.2.9-pre1";
+static const char *VERSION="0.2.9";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;

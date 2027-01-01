@@ -1,6 +1,12 @@
-# えきめもぉっち 0.2.9｜ESP32-S3-LCD-1.47B・43×43mm基板用
+# えきめもぉっち 0.3.0｜ESP32-S3-LCD-1.47B・43×43mm基板用
 
-## 0.2.9 のぞみ（2027-01-01）
+## 0.3.0 全国版（2027-01-01）
+
+[Windows更新ZIP](downloads/EkiW_030_Update.zip) ・ [全国187枚のSDデータ](downloads/EkiW_030_Cards187_SD.zip) ・ [詳しい手順](README_030_JA.md)
+
+0.2.8／0.2.9からは UPDATE_WINDOWS.cmd で本体とカードを更新します。画像のみの再更新は UPDATE_SD_WINDOWS.cmd。PCに「SD OK 187 / 187. Update complete.」と表示されるまでUSBを抜かないでください。バージョンは＋と−の同時長押しで確認します。
+
+## 旧版 0.2.9 のぞみ（2027-01-01）
 
 0.2.8導入済みなら [ファーム更新ZIP](downloads/EkiW_029_Nozomi.zip) のみを展開して UPDATE_WINDOWS.cmd を実行します。[手順と表示条件](assets/nozomi/README_JA.md)。初めて全国版を入れる場合は、以下の0.2.8の手順を済ませてから0.2.9を適用してください。
 

@@ -16,9 +16,9 @@ import sd_update
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 START, END = 0x380000, 0x710000
-ARCHIVE = ROOT/'downloads/EkiW_028_Cards176_SD.zip'
-ARCHIVE_HASH = '32832e6607fef9b1b200e2d12e43cb584badeb6de2314534741b1732bd2dbad1'
-COUNT, BATCH = 176, 36
+ARCHIVE = ROOT/'downloads/EkiW_030_Cards187_SD.zip'
+ARCHIVE_HASH = 'aaee5105c77a5cad68922ba1b002e5dcb087ba61b3d2c8b6d0fb66e15ffbebe4'
+COUNT, BATCH = 187, 38
 PARTS = (COUNT+BATCH-1)//BATCH
 
 
@@ -30,7 +30,7 @@ def packs(layout):
     with zipfile.ZipFile(ARCHIVE) as z:
         keys = sorted(k[len(prefix):] for k in z.namelist() if k.startswith(prefix))
         if len(keys) != COUNT or len(set(keys)) != COUNT:
-            raise ValueError('Expected 176 unique image files')
+            raise ValueError('Expected 187 unique image files')
         result = []
         for part, start in enumerate(range(0, COUNT, BATCH), 1):
             token = (0xec28 << 48) | (part << 40) | (PARTS << 32) | secrets.randbits(32)
@@ -81,7 +81,7 @@ def wait_for_pack(port, token=None, timeout=180):
         except OSError:  # COM device is re-enumerating
             time.sleep(0.6)
     if token is None:
-        raise ValueError('0.2.8 not confirmed. Use UPDATE_WINDOWS.cmd. Nothing written.')
+        raise ValueError('0.2.8+ not confirmed. Use UPDATE_WINDOWS.cmd. Nothing written.')
     raise ValueError('SD completion not confirmed. Check LCD and COM port. No further writes.')
 
 
@@ -140,7 +140,7 @@ def main():
                 print('SD verified %d / %d' % (min(part*BATCH,COUNT), COUNT), flush=True)
                 flash.clear()  # only the first write contains the app
     if layout:
-        print('SD OK 176 / 176. Update complete.')
+        print('SD OK 187 / 187. Update complete.')
     else:
         print('Firmware OK. SD update skipped.')
     return 0

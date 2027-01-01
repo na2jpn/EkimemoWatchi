@@ -1,6 +1,18 @@
 # えきめもぉっち / EkimemoWatchi
 
-**最新版：0.2.9 のぞみ（2027-01-01）**　[Windows更新用ZIP・ファームのみ](downloads/EkiW_029_Nozomi.zip) ・ [使い方](assets/nozomi/README_JA.md)
+**最新版：0.3.0 全国版（2027-01-01）**　[Windows更新用ZIP](downloads/EkiW_030_Update.zip) ・ [SD直接コピー用ZIP](downloads/EkiW_030_Cards187_SD.zip) ・ [更新手順](README_030_JA.md)
+
+**47都道府県・178駅・187人・187枚**。0.2.8の176枚に11人を追加しました。駅名標と音声案内の後、対象の駅だけでキャラクターが登場します。初回測位待ちの「のぞみ」は本体内蔵で、この枚数には含みません。
+
+0.2.8／0.2.9からは更新用ZIPを展開し、**UPDATE_WINDOWS.cmd → COM番号 → Enter（駅名大）または2（同サイズ）**。途中の再起動でUSBを抜かず、PCに `SD OK 187 / 187. Update complete.` と出るまで待ちます。3はファームのみです。0.3.0確認版r4と同じファームとカードなので、r4導入済みなら再更新は不要です。
+
+![0.3.0 追加11人と東京駅のれんか](downloads/EkiW_030_station.png)
+
+[同サイズの見本](downloads/EkiW_030_equal.png) ・ [追加11人の駅一覧](downloads/EkiW_030_additions.csv) ・ [全国対応表](assets/cards/index.csv) ・ [透過PNG](assets/cards/additions030/)
+
+五反田はニャッシュ→ダッチュー（本機独自の割り当て）、東京はれんか→東海ななの順です。流通センターでは、ツインテールで青い貨物コンテナを背負った丸地にころ（r4）を表示します。「（東京貨物ターミナル駅）」は帯の注記で、駅名と音声は流通センターです。
+
+**旧版：0.2.9 のぞみ（2027-01-01）**　[Windows更新用ZIP・ファームのみ](downloads/EkiW_029_Nozomi.zip) ・ [使い方](assets/nozomi/README_JA.md)
 
 ![GPS測位待ちののぞみ](assets/nozomi/Waiting.png)
 
@@ -36,7 +48,7 @@ ESP32-S3とGPSで全国9,372駅から最寄り駅を判定し、駅名標風の�
 
 ## キャラ画像の保存版
 
-[各地域の原画と復元手順](assets/cards/README.md) ・ [176人の対応表](assets/cards/index.csv) ・ [全国版](downloads/EkiW_028_Cards176_SD.zip)
+[各地域の原画と復元手順](assets/cards/README.md) ・ [187人の対応表](assets/cards/index.csv) ・ [全国版](downloads/EkiW_030_Cards187_SD.zip)
 
 ### 九州・沖縄の追加カード（r2・19駅19人）
 
@@ -153,6 +165,7 @@ ESP32-S3とGPSで全国9,372駅から最寄り駅を判定し、駅名標風の�
 
 | バージョン | 日付 | 主な変更 |
 | --- | --- | --- |
+| **0.3.0 全国版** | 2027-01-01 | 11人を追加し178駅187枚に拡大。流通センターに貨物駅の注記、五反田と東京に複数表示。USBで本体とSDを5分割更新。 |
 | **0.2.9 のぞみ** | 2027-01-01 | 初回測位待ち60秒でNo.0 のぞみを表示。ファーム内蔵、SD更新不要。 |
 | **0.2.8 起動画面修正** | 2026-12-30 | 起動画面の固定バージョン表記を廃止。メニュー上部にファームのバージョンを表示。 |
 | **0.2.8 全国版** | 2026-12-30 | 47都道府県169駅176人。5分割の自動USB更新と本体の照合完了通知を追加。TinyGPSPlusは同梱修正版を使用。 |

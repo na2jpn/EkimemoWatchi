@@ -204,7 +204,7 @@ def run(name, items):
 
 
 def choose_layout(firmware=False, nationwide=False):
-    label = 'Japan 176' if nationwide else 'Kanto 35'
+    label = 'Japan 187' if nationwide else 'Kanto 35'
     print(f'1: {label} (large station name, default)   2: {label} (equal text size)')
     if firmware:
         print('3: Firmware only, skip SD')

@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
             packet.write_bytes(data)
             pair = subprocess.check_output([str(exe),str(packet),str(sd)],text=True)
             result = [a+int(b) for a,b in zip(result,pair.split())]
-        assert len(expected)==176 and result==[writes,176-writes]
+        assert len(expected)==187 and result==[writes,187-writes]
         assert all((sd/k).read_bytes()==v for k,v in expected.items())
         assert (sd/'config.ini').read_bytes()==b'volume=75'
         assert (sd/'audio/123.wav').read_bytes()==b'test'

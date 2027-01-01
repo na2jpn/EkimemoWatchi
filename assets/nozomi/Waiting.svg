@@ -1,0 +1,12 @@
+<svg width="320" height="172" viewBox="0 0 320 172" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<path fill="#fff" d="M0 0H320V172H0Z"/>
+<image x="0" y="5" width="167" height="167" xlink:href="Nozomi.png"/>
+<g font-family="Noto Sans CJK JP" font-weight="bold" text-anchor="middle">
+<rect x="174" y="16" width="126" height="26" rx="13" fill="#e0f4f4"/>
+<text x="200" y="34" font-family="DejaVu Sans" font-size="12" fill="#196374">No.0</text>
+<path d="M222 22v14" stroke="#75bcb7"/><text x="259" y="35" font-size="16" letter-spacing="2" fill="#115b66">のぞみ</text>
+<path fill="#e0f4f4" d="M168 27l-5 10 12-5z"/>
+<g fill="#15284c" font-size="23"><text x="237" y="76">もうちょっと</text><text x="242" y="108">待ってね！</text></g>
+<path fill="#163462" d="M178 126H320V161H178a17.5 17.5 0 0 1 0-35"/>
+<g fill="none" stroke="#7debe0" stroke-width="1.6"><circle cx="183" cy="143.5" r="7"/><path d="M183 133v5m0 11v5m-10-10.5h5m10 0h5"/></g><circle cx="183" cy="143.5" r="2.5" fill="#7debe0"/>
+<text fill="#ffffff" x="252" y="149" font-size="15">GPS 測位待ち</text></g></svg>

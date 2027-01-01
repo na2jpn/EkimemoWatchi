@@ -1,5 +1,12 @@
 # えきめもぉっち / EkimemoWatchi
 
+**開発ブランチ：0.2.9-pre1 のぞみ先行版（2027-01-01）**  
+[ファームのみ・Windows更新ZIP](downloads/EkiW_029pre1_Nozomi.zip) ｜ [使い方](assets/nozomi/README_JA.md)
+
+![GPS測位待ちののぞみ](assets/nozomi/Waiting.png)
+
+起動後60秒を過ぎても初回測位ができないときに、のぞみが登場します。先行版のバイナリと専用マニフェストは上記ZIP内にあります。駅カードの追加は別途。以下の配布物・ルートの firmware/ は0.2.8以前のものです。
+
 ESP32-S3とGPSで全国9,372駅から最寄り駅を判定し、駅名標風の画面と日本語音声で知らせるオフライン端末です。SDカードがなくても駅を表示できます。
 
 **最新版：0.2.8 全国版・起動画面修正版（2026年12月30日）**　[Windows更新用ZIP](downloads/EkiW_028_Update.zip) ・ [SD直接コピー用ZIP](downloads/EkiW_028_Cards176_SD.zip) ・ [全国対応表](assets/cards/index.csv)

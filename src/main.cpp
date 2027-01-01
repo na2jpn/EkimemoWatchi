@@ -15,11 +15,12 @@
 #include <atomic>
 #include "Feedback.h"
 #include "TitleScreen.h"
+#include "NozomiScreen.h"
 #include "CharacterCard.h"
 #include "CardPack.h"
 #include <esp_ota_ops.h>
 
-static const char *VERSION="0.2.8";
+static const char *VERSION="0.2.9-pre1";
 eki::GnssStart acquisition;
 uint32_t titleStarted=0;
 eki::Feedback feedback;
@@ -390,18 +391,21 @@ String satLevels(const eki::SatView::Counts &s) {
   return String("受信 ")+s.total+"  30以上 "+s.at30+"  40以上 "+s.at40;
 }
 // Use the first confirmed station, not playback or GPS lock, to leave the title.
-constexpr int64_t titleKey=-3;
+constexpr int64_t titleKey=-3, nozomiKey=-6;
+bool waitingWithNozomi=false;
 int64_t painted=-1;
 bool awaitingStation() {return stationReady && navigation.current==eki::NONE;}
-void drawTitle() {
-  if(painted==titleKey) return;
+void drawTitle(bool nozomi=false) {
+  const int64_t key=nozomi ? nozomiKey : titleKey;
+  if(painted==key) return;
   // The title is a native RGB565 frame in flash, independent of SD and audio.
   static_assert(sizeof(eki::titleScreen)==320*172*sizeof(uint16_t),"Title dimensions");
+  static_assert(sizeof(eki::nozomiScreen)==sizeof(eki::titleScreen),"Nozomi dimensions");
   const bool swap=lcd.getSwapBytes();
   lcd.setSwapBytes(true);
-  lcd.pushImage(0,0,320,172,eki::titleScreen);
+  lcd.pushImage(0,0,320,172,nozomi ? eki::nozomiScreen : eki::titleScreen);
   lcd.setSwapBytes(swap);
-  painted=titleKey;
+  painted=key;
 }
 void renderStatus() {
   if(preview && (menu || eki::elapsed(millis(),previewAt)>=(cardDemo?15000u:8000u))) preview=false;
@@ -415,7 +419,11 @@ void renderStatus() {
     return;
   }
   if(!menu && !preview && awaitingStation()) {
-    drawTitle();
+    // Count from boot, not from the last button press or receiver restart.
+    // Hold this frame through candidate confirmation to avoid a title flash.
+    if(!gpsResetting && acquisition.firstGood==eki::GnssStart::waiting && millis()>=60000u)
+      waitingWithNozomi=true;
+    drawTitle(waitingWithNozomi);
     return;
   }
   // Keep the last confirmed sign through GPS loss; alerts still require a fresh fix.
